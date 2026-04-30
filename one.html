@@ -1,0 +1,3759 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>GitDrive — GitHub 智能网盘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --bg: #f8f8f6;
+  --bg2: #ffffff;
+  --bg3: #f0efe9;
+  --bg4: #e8e7e0;
+  --surface: #ffffff;
+  --surface2: #f5f4ee;
+  --border: rgba(0,0,0,0.08);
+  --border2: rgba(0,0,0,0.14);
+  --text: #1a1a18;
+  --text2: #4a4a44;
+  --text3: #7a7a72;
+  --accent: #2563eb;
+  --accent-bg: #eff6ff;
+  --accent2: #7c3aed;
+  --success: #16a34a;
+  --success-bg: #f0fdf4;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow2: 0 4px 16px rgba(0,0,0,0.1), 0 2px 8px rgba(0,0,0,0.06);
+  --shadow3: 0 8px 32px rgba(0,0,0,0.12);
+  --radius: 10px;
+  --radius2: 14px;
+  --radius3: 20px;
+  --sidebar-w: 240px;
+  --nav-h: 60px;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+[data-theme="dark"] {
+  --bg: #111110;
+  --bg2: #1a1a18;
+  --bg3: #222220;
+  --bg4: #2a2a28;
+  --surface: #1e1e1c;
+  --surface2: #252523;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #f0f0ec;
+  --text2: #b0b0a8;
+  --text3: #707068;
+  --accent: #3b82f6;
+  --accent-bg: #1e3a5f;
+  --accent2: #8b5cf6;
+  --success: #22c55e;
+  --success-bg: #14271e;
+  --warning: #f59e0b;
+  --warning-bg: #2a1f0e;
+  --danger: #ef4444;
+  --danger-bg: #2a1414;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow2: 0 4px 16px rgba(0,0,0,0.4);
+  --shadow3: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+/* ===== LAYOUT ===== */
+#app { display: flex; min-height: 100vh; }
+
+/* ===== SIDEBAR ===== */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0;
+  height: 100vh;
+  z-index: 100;
+  transition: transform var(--transition), width var(--transition);
+  overflow: hidden;
+}
+#sidebar.collapsed { width: 64px; }
+#sidebar.hidden { transform: translateX(-100%); }
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid var(--border);
+  min-height: var(--nav-h);
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 16px;
+  flex-shrink: 0;
+}
+.logo-text { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.logo-text span { color: var(--accent); }
+
+.sidebar-nav { flex: 1; overflow-y: auto; padding: 8px 0; }
+.nav-section { padding: 12px 12px 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); white-space: nowrap; overflow: hidden; }
+.sidebar.collapsed .nav-section { opacity: 0; }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 2px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  color: var(--text2);
+  text-decoration: none;
+  transition: all var(--transition);
+  white-space: nowrap;
+  overflow: hidden;
+  position: relative;
+}
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+.nav-item i { width: 20px; text-align: center; flex-shrink: 0; font-size: 15px; }
+.nav-item .nav-label { overflow: hidden; transition: opacity var(--transition); }
+.nav-badge {
+  margin-left: auto;
+  background: var(--danger);
+  color: white;
+  border-radius: 99px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+#sidebar.collapsed .nav-label, #sidebar.collapsed .nav-badge, #sidebar.collapsed .nav-section { opacity: 0; width: 0; }
+
+.sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.storage-bar {
+  background: var(--bg3);
+  border-radius: 99px;
+  height: 4px;
+  margin: 8px 0 4px;
+  overflow: hidden;
+}
+.storage-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  width: 45%;
+}
+.storage-text { font-size: 11px; color: var(--text3); }
+#sidebar.collapsed .sidebar-footer .storage-bar,
+#sidebar.collapsed .sidebar-footer .storage-text { opacity: 0; height: 0; overflow: hidden; }
+
+/* ===== MAIN ===== */
+#main {
+  flex: 1;
+  margin-left: var(--sidebar-w);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left var(--transition);
+}
+#main.sidebar-collapsed { margin-left: 64px; }
+#main.sidebar-hidden { margin-left: 0; }
+
+/* ===== TOPBAR ===== */
+#topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--nav-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+}
+.topbar-btn {
+  width: 36px; height: 36px;
+  border-radius: var(--radius);
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.topbar-btn:hover { background: var(--bg3); color: var(--text); }
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text3);
+  overflow: hidden;
+}
+.breadcrumb-item { cursor: pointer; transition: color var(--transition); white-space: nowrap; }
+.breadcrumb-item:hover { color: var(--accent); }
+.breadcrumb-item.active { color: var(--text); font-weight: 500; }
+.breadcrumb-sep { color: var(--border2); }
+
+/* ===== SEARCH ===== */
+.search-wrap {
+  flex: 1;
+  max-width: 480px;
+  position: relative;
+}
+.search-input {
+  width: 100%;
+  height: 36px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 0 36px 0 36px;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  transition: all var(--transition);
+}
+.search-input:focus { background: var(--surface2); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 13px; pointer-events: none; }
+.search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: none; background: none; border: none; cursor: pointer; color: var(--text3); padding: 2px; }
+.search-input:not(:placeholder-shown) ~ .search-clear { display: flex; }
+
+.topbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ===== THEME TOGGLE ===== */
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  background: var(--bg3);
+  border-radius: 99px;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+}
+.theme-btn {
+  width: 28px; height: 28px;
+  border-radius: 99px;
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  transition: all var(--transition);
+}
+.theme-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* ===== CONTENT ===== */
+#content { flex: 1; padding: 24px; }
+
+/* ===== TOOLBAR ===== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.toolbar-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.toolbar-right { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--text2);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.btn:hover { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; color: white; }
+.btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-icon { padding: 7px; gap: 0; }
+.btn.active { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+/* ===== VIEW TOGGLES ===== */
+.view-toggles { display: flex; gap: 2px; background: var(--bg3); border-radius: var(--radius); padding: 3px; border: 1px solid var(--border); }
+.view-btn { width: 30px; height: 30px; border-radius: 6px; border: none; background: transparent; color: var(--text3); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; transition: all var(--transition); }
+.view-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* ===== FILE GRID ===== */
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.file-grid.list-view {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.file-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  overflow: hidden;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  user-select: none;
+}
+.file-card:hover { border-color: var(--border2); box-shadow: var(--shadow2); transform: translateY(-1px); }
+.file-card.selected { border-color: var(--accent); background: var(--accent-bg); }
+
+.file-card-preview {
+  aspect-ratio: 4/3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  background: var(--bg3);
+  position: relative;
+  overflow: hidden;
+}
+.file-card-preview img { width: 100%; height: 100%; object-fit: cover; }
+.file-card-info { padding: 10px 12px; }
+.file-card-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.file-card-meta { font-size: 11px; color: var(--text3); }
+.file-card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tag {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-size: 10px;
+  color: var(--text2);
+}
+.tag.accent { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+
+/* LIST VIEW */
+.list-view .file-card {
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.list-view .file-card-preview { aspect-ratio: 1; width: 40px; height: 40px; flex-shrink: 0; border-radius: 8px; font-size: 22px; }
+.list-view .file-card-info { flex: 1; min-width: 0; padding: 0; }
+.list-view .file-card-meta-row { display: flex; align-items: center; gap: 16px; }
+.list-view .file-card-name { margin-bottom: 2px; }
+.file-card-size, .file-card-date { font-size: 12px; color: var(--text3); white-space: nowrap; }
+
+/* ===== CHECK ===== */
+.file-select-check {
+  position: absolute;
+  top: 8px; left: 8px;
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 2px solid var(--border2);
+  background: var(--surface);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: all var(--transition);
+  cursor: pointer;
+  z-index: 2;
+}
+.file-card:hover .file-select-check,
+.file-card.selected .file-select-check { opacity: 1; }
+.file-card.selected .file-select-check { background: var(--accent); border-color: var(--accent); color: white; }
+
+/* LIST CHECK */
+.list-view .file-select-check { position: static; opacity: 1; flex-shrink: 0; }
+
+/* ===== FAVORITE ===== */
+.file-fav {
+  position: absolute;
+  top: 8px; right: 8px;
+  width: 26px; height: 26px;
+  border-radius: 99px;
+  background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(4px);
+  border: none;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  color: var(--text3);
+  opacity: 0;
+  transition: all var(--transition);
+  z-index: 2;
+}
+[data-theme="dark"] .file-fav { background: rgba(30,30,28,0.8); }
+.file-card:hover .file-fav { opacity: 1; }
+.file-card.favorited .file-fav { opacity: 1; color: #f59e0b; }
+
+/* ===== FILE TYPES ===== */
+.ft-img { background: #fef3c7; }
+.ft-video { background: #fce7f3; }
+.ft-audio { background: #ede9fe; }
+.ft-doc { background: #e0f2fe; }
+.ft-code { background: #d1fae5; }
+.ft-archive { background: #fff7ed; }
+.ft-pdf { background: #fee2e2; }
+.ft-other { background: var(--bg3); }
+[data-theme="dark"] .ft-img { background: #2a1f0a; }
+[data-theme="dark"] .ft-video { background: #2a1428; }
+[data-theme="dark"] .ft-audio { background: #1e1a2e; }
+[data-theme="dark"] .ft-doc { background: #0a1e2a; }
+[data-theme="dark"] .ft-code { background: #0a1e14; }
+[data-theme="dark"] .ft-archive { background: #1e1408; }
+[data-theme="dark"] .ft-pdf { background: #1e0a0a; }
+
+/* ===== FOLDER ===== */
+.folder-card .file-card-preview { background: #fff7ed; }
+[data-theme="dark"] .folder-card .file-card-preview { background: #1e1408; }
+
+/* ===== EMPTY STATE ===== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 24px;
+  gap: 12px;
+  color: var(--text3);
+  text-align: center;
+}
+.empty-state-icon { font-size: 64px; opacity: 0.5; }
+.empty-state h3 { font-size: 18px; font-weight: 600; color: var(--text2); }
+.empty-state p { font-size: 14px; max-width: 300px; }
+
+/* ===== UPLOAD ZONE ===== */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius2);
+  padding: 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  background: var(--surface);
+  margin-bottom: 20px;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+.upload-zone i { font-size: 32px; color: var(--text3); margin-bottom: 12px; display: block; }
+.upload-zone p { color: var(--text2); font-size: 14px; }
+.upload-zone span { color: var(--accent); font-weight: 500; }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border-radius: var(--radius2);
+  box-shadow: var(--shadow3);
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: modalIn 0.2s ease;
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.95) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.modal-header h3 { font-size: 16px; font-weight: 600; flex: 1; }
+.modal-close { width: 30px; height: 30px; border-radius: var(--radius); border: none; background: var(--bg3); color: var(--text2); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; transition: all var(--transition); }
+.modal-close:hover { background: var(--bg4); color: var(--text); }
+.modal-body { padding: 20px 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ===== FORM ===== */
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 6px; }
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  transition: all var(--transition);
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  background: var(--surface2);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+}
+.form-textarea { resize: vertical; min-height: 100px; }
+
+/* ===== TAGS INPUT ===== */
+.tags-input-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+  cursor: text;
+  min-height: 42px;
+  align-items: center;
+  transition: all var(--transition);
+}
+.tags-input-wrap:focus-within { background: var(--surface2); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+.tags-input-wrap input { border: none; background: transparent; outline: none; font-family: var(--font); font-size: 13px; color: var(--text); flex: 1; min-width: 80px; }
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tag-chip button { border: none; background: none; cursor: pointer; color: var(--accent); padding: 0; display: flex; align-items: center; font-size: 11px; }
+
+/* ===== CONTEXT MENU ===== */
+.context-menu {
+  position: fixed;
+  z-index: 2000;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius2);
+  box-shadow: var(--shadow3);
+  padding: 6px;
+  min-width: 200px;
+  animation: menuIn 0.15s ease;
+  display: none;
+}
+.context-menu.open { display: block; }
+@keyframes menuIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text2);
+  transition: all var(--transition);
+}
+.ctx-item:hover { background: var(--bg3); color: var(--text); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:hover { background: var(--danger-bg); }
+.ctx-item i { width: 16px; text-align: center; font-size: 13px; }
+.ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* ===== DETAIL PANEL ===== */
+#detail-panel {
+  width: 280px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  position: fixed;
+  right: 0; top: 0;
+  height: 100vh;
+  z-index: 80;
+  transform: translateX(100%);
+  transition: transform var(--transition);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+#detail-panel.open { transform: translateX(0); }
+.detail-header { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.detail-header h3 { font-size: 14px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-preview { display: flex; align-items: center; justify-content: center; height: 160px; font-size: 64px; background: var(--bg3); }
+.detail-preview img { width: 100%; height: 100%; object-fit: cover; }
+.detail-info { padding: 16px 20px; }
+.detail-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.detail-row:last-child { border-bottom: none; }
+.detail-row label { color: var(--text3); flex-shrink: 0; margin-right: 12px; }
+.detail-row span { color: var(--text2); text-align: right; }
+
+/* ===== PROGRESS ===== */
+.progress-bar { background: var(--bg3); border-radius: 99px; height: 6px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.3s ease; }
+
+/* ===== TOAST ===== */
+#toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius2);
+  padding: 12px 16px;
+  box-shadow: var(--shadow3);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text);
+  animation: toastIn 0.3s ease;
+  max-width: 320px;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.warning { border-left: 3px solid var(--warning); }
+.toast i { font-size: 16px; }
+.toast.success i { color: var(--success); }
+.toast.error i { color: var(--danger); }
+.toast.warning i { color: var(--warning); }
+
+/* ===== NOTES EDITOR ===== */
+#editor-area {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  overflow: hidden;
+}
+.editor-toolbar {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.editor-btn {
+  width: 30px; height: 30px;
+  border-radius: var(--radius);
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  transition: all var(--transition);
+}
+.editor-btn:hover { background: var(--bg3); color: var(--text); }
+.editor-btn.active { background: var(--accent-bg); color: var(--accent); }
+.editor-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+#editor-content {
+  min-height: 400px;
+  padding: 20px 24px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+}
+#editor-content h1 { font-size: 24px; margin: 16px 0 8px; }
+#editor-content h2 { font-size: 20px; margin: 14px 0 6px; }
+#editor-content h3 { font-size: 16px; margin: 12px 0 4px; }
+#editor-content table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+#editor-content td, #editor-content th { border: 1px solid var(--border2); padding: 6px 10px; font-size: 13px; }
+#editor-content th { background: var(--bg3); font-weight: 600; }
+#editor-content mark { background: #fef08a; color: #1a1a18; padding: 0 2px; border-radius: 2px; }
+[data-theme="dark"] #editor-content mark { background: #713f12; color: #fef9c3; }
+.preview-area { padding: 20px 24px; min-height: 400px; }
+.preview-area h1, .preview-area h2, .preview-area h3 { margin: 16px 0 8px; }
+.preview-area p { margin: 8px 0; }
+.preview-area code { background: var(--bg3); padding: 2px 6px; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
+.preview-area pre { background: var(--bg3); padding: 12px 16px; border-radius: var(--radius); overflow-x: auto; margin: 12px 0; }
+.preview-area blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--text2); margin: 8px 0; }
+
+/* ===== MEMO CARD ===== */
+.memo-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  padding: 16px;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.memo-card:hover { border-color: var(--border2); box-shadow: var(--shadow2); }
+.memo-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.memo-preview { font-size: 12px; color: var(--text3); line-height: 1.6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.memo-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 11px; color: var(--text3); }
+
+/* ===== SETTINGS SECTION ===== */
+.settings-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.settings-section-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 16px;
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row-info h4 { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+.settings-row-info p { font-size: 12px; color: var(--text3); }
+.toggle-switch {
+  position: relative;
+  width: 40px; height: 22px;
+  flex-shrink: 0;
+}
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--bg4);
+  border-radius: 99px;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.toggle-slider:before {
+  content: '';
+  position: absolute;
+  width: 16px; height: 16px;
+  left: 3px; top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: all var(--transition);
+}
+input:checked + .toggle-slider { background: var(--accent); }
+input:checked + .toggle-slider:before { transform: translateX(18px); }
+
+/* ===== BACK TO TOP ===== */
+#back-to-top {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  box-shadow: var(--shadow2);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  color: var(--text2);
+  opacity: 0;
+  pointer-events: none;
+  transition: all var(--transition);
+  z-index: 500;
+}
+#back-to-top.visible { opacity: 1; pointer-events: all; }
+#back-to-top:hover { background: var(--accent); color: white; border-color: var(--accent); transform: translateY(-2px); }
+
+/* ===== MOBILE FLOATING NAV ===== */
+#mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 99px;
+  box-shadow: var(--shadow3);
+  padding: 8px 16px;
+  gap: 4px;
+  z-index: 200;
+  align-items: center;
+}
+.mob-nav-btn {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  transition: all var(--transition);
+  position: relative;
+}
+.mob-nav-btn.active { color: var(--accent); }
+.mob-nav-btn .mob-badge {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 8px; height: 8px;
+  background: var(--danger);
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+}
+
+/* ===== MOBILE LONG PRESS MENU ===== */
+#mobile-action-bar {
+  display: none;
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius2);
+  box-shadow: var(--shadow3);
+  padding: 8px;
+  z-index: 300;
+  flex-wrap: wrap;
+  max-width: 320px;
+  gap: 4px;
+  justify-content: center;
+}
+#mobile-action-bar.visible { display: flex; }
+.mob-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  font-size: 12px;
+  transition: all var(--transition);
+}
+.mob-action-btn:hover { background: var(--bg3); color: var(--text); }
+.mob-action-btn i { font-size: 20px; }
+.mob-action-btn.danger { color: var(--danger); }
+
+/* ===== QR MODAL ===== */
+#qr-modal-content { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#qr-canvas { border-radius: var(--radius); overflow: hidden; }
+
+/* ===== PREVIEW MODAL ===== */
+#preview-modal .modal { max-width: 900px; width: 95vw; }
+#preview-container { display: flex; align-items: center; justify-content: center; min-height: 300px; background: var(--bg3); border-radius: var(--radius); overflow: hidden; }
+#preview-container img, #preview-container video, #preview-container audio { max-width: 100%; max-height: 70vh; display: block; }
+#preview-container iframe { width: 100%; height: 70vh; border: none; }
+
+/* ===== IMPORT LINK FILE ===== */
+.link-file-card .file-card-preview::after {
+  content: '🔗';
+  position: absolute;
+  bottom: 4px; right: 4px;
+  font-size: 14px;
+  background: rgba(255,255,255,0.9);
+  border-radius: 4px;
+  padding: 1px 3px;
+  line-height: 1;
+}
+[data-theme="dark"] .link-file-card .file-card-preview::after {
+  background: rgba(30,30,28,0.9);
+}
+
+/* ===== SELECTION BAR ===== */
+#selection-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border2);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 90;
+  transform: translateY(100%);
+  transition: transform var(--transition);
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.1);
+}
+#selection-bar.visible { transform: translateY(0); }
+.sel-count { font-size: 14px; font-weight: 600; flex: 1; }
+
+/* ===== PAGE HEADER ===== */
+.page-header { margin-bottom: 24px; }
+.page-title { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.page-subtitle { font-size: 14px; color: var(--text3); }
+
+/* ===== STATS GRID ===== */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stat-icon { width: 36px; height: 36px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.stat-value { font-size: 22px; font-weight: 700; }
+.stat-label { font-size: 12px; color: var(--text3); }
+
+/* ===== COLOR THEMES ===== */
+[data-color="purple"] { --accent: #7c3aed; --accent-bg: #f3f0ff; --accent2: #2563eb; }
+[data-color="purple"][data-theme="dark"] { --accent: #8b5cf6; --accent-bg: #1e1a2e; }
+[data-color="green"] { --accent: #16a34a; --accent-bg: #f0fdf4; --accent2: #0891b2; }
+[data-color="green"][data-theme="dark"] { --accent: #22c55e; --accent-bg: #0a1e14; }
+[data-color="orange"] { --accent: #ea580c; --accent-bg: #fff7ed; --accent2: #d97706; }
+[data-color="orange"][data-theme="dark"] { --accent: #f97316; --accent-bg: #1e1408; }
+[data-color="pink"] { --accent: #db2777; --accent-bg: #fdf2f8; --accent2: #7c3aed; }
+[data-color="pink"][data-theme="dark"] { --accent: #ec4899; --accent-bg: #2a1428; }
+[data-color="teal"] { --accent: #0d9488; --accent-bg: #f0fdfa; --accent2: #2563eb; }
+[data-color="teal"][data-theme="dark"] { --accent: #14b8a6; --accent-bg: #0a1e1c; }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  #sidebar { transform: translateX(-100%); }
+  #sidebar.mobile-open { transform: translateX(0); box-shadow: var(--shadow3); }
+  #main { margin-left: 0 !important; }
+  #topbar { padding: 0 12px; }
+  #content { padding: 16px; }
+  #mobile-nav { display: flex; }
+  #back-to-top { bottom: 100px; right: 16px; }
+  #toast-container { bottom: 100px; right: 16px; left: 16px; }
+  .toast { max-width: 100%; }
+  .file-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .modal { max-height: 80vh; }
+  .search-wrap { max-width: none; }
+  .topbar-right .theme-toggle { display: none; }
+  #detail-panel { width: 100%; bottom: 0; top: auto; height: 60vh; transform: translateY(100%); border-left: none; border-top: 1px solid var(--border); border-radius: var(--radius2) var(--radius2) 0 0; }
+  #detail-panel.open { transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .file-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .page-title { font-size: 20px; }
+  .toolbar { gap: 6px; }
+}
+
+/* ===== TRANSITIONS ===== */
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ===== FOLDER ENCRYPTION BADGE ===== */
+.lock-badge {
+  position: absolute;
+  bottom: 6px; left: 6px;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+/* ===== DELETED FILE ===== */
+.deleted-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.15);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.deleted-badge {
+  position: absolute;
+  top: 8px; left: 8px;
+  background: var(--danger);
+  color: white;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  z-index: 3;
+}
+
+/* Note tabs */
+.note-tabs { display: flex; gap: 2px; background: var(--bg3); border-radius: var(--radius); padding: 3px; border: 1px solid var(--border); margin-bottom: 16px; }
+.note-tab { flex: 1; padding: 6px; text-align: center; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--text3); border: none; background: none; transition: all var(--transition); }
+.note-tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* Color picker */
+.color-palette { display: flex; gap: 6px; flex-wrap: wrap; }
+.color-dot { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: all var(--transition); }
+.color-dot.active, .color-dot:hover { border-color: var(--text2); transform: scale(1.2); }
+
+/* Password input group */
+.input-group { display: flex; gap: 0; }
+.input-group .form-input { border-radius: var(--radius) 0 0 var(--radius); }
+.input-group .btn { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
+
+/* Drag handle */
+.dragging { opacity: 0.5; }
+.drag-over { border-color: var(--accent) !important; background: var(--accent-bg) !important; }
+
+/* Sort indicator */
+.sort-btn { cursor: pointer; user-select: none; }
+.sort-btn.asc::after { content: ' ↑'; }
+.sort-btn.desc::after { content: ' ↓'; }
+
+/* Activity dots */
+.activity-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.activity-dot.upload { background: var(--success); }
+.activity-dot.delete { background: var(--danger); }
+.activity-dot.move { background: var(--warning); }
+.activity-dot.note { background: var(--accent2); }
+
+/* Folder breadcrumb in grid */
+.folder-path {
+  font-size: 11px; color: var(--text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* IP badge */
+.ip-badge { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--border); border-radius: 99px; padding: 3px 8px; font-size: 11px; color: var(--text2); }
+
+/* PIN input */
+.pin-input-row { display: flex; gap: 8px; justify-content: center; }
+.pin-digit { width: 44px; height: 52px; text-align: center; font-size: 20px; font-weight: 600; border: 2px solid var(--border2); border-radius: var(--radius); background: var(--bg3); color: var(--text); outline: none; transition: all var(--transition); }
+.pin-digit:focus { border-color: var(--accent); background: var(--surface2); }
+
+/* List view headers */
+.list-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.list-header .col-name { flex: 1; min-width: 0; }
+.list-header .col-size { width: 80px; text-align: right; }
+.list-header .col-date { width: 120px; text-align: right; }
+.list-header .col-type { width: 80px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-text">Git<span>Drive</span></div>
+    <button class="topbar-btn" id="sidebar-collapse-btn" title="收起侧栏" style="margin-left:auto;flex-shrink:0;">
+      <i class="fa fa-chevron-left"></i>
+    </button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">主要</div>
+    <a class="nav-item active" data-page="home" onclick="navigate('home')">
+      <i class="fa-solid fa-house"></i><span class="nav-label">首页概览</span>
+    </a>
+    <a class="nav-item" data-page="drive" onclick="navigate('drive')">
+      <i class="fa-brands fa-github"></i><span class="nav-label">我的网盘</span>
+    </a>
+    <a class="nav-item" data-page="favorites" onclick="navigate('favorites')">
+      <i class="fa-solid fa-star"></i><span class="nav-label">收藏夹</span>
+    </a>
+    <a class="nav-item" data-page="recent" onclick="navigate('recent')">
+      <i class="fa-solid fa-clock-rotate-left"></i><span class="nav-label">最近文件</span>
+    </a>
+    <a class="nav-item" data-page="shared" onclick="navigate('shared')">
+      <i class="fa-solid fa-share-nodes"></i><span class="nav-label">共享文件</span>
+    </a>
+
+    <div class="nav-section">文件类型</div>
+    <a class="nav-item" data-page="images" onclick="navigate('images')">
+      <i class="fa-solid fa-image" style="color:#d97706;"></i><span class="nav-label">图片</span>
+    </a>
+    <a class="nav-item" data-page="videos" onclick="navigate('videos')">
+      <i class="fa-solid fa-film" style="color:#db2777;"></i><span class="nav-label">视频</span>
+    </a>
+    <a class="nav-item" data-page="docs" onclick="navigate('docs')">
+      <i class="fa-solid fa-file-word" style="color:#2563eb;"></i><span class="nav-label">文档</span>
+    </a>
+    <a class="nav-item" data-page="audio" onclick="navigate('audio')">
+      <i class="fa-solid fa-music" style="color:#7c3aed;"></i><span class="nav-label">音频</span>
+    </a>
+    <a class="nav-item" data-page="code" onclick="navigate('code')">
+      <i class="fa-solid fa-code" style="color:#16a34a;"></i><span class="nav-label">代码</span>
+    </a>
+    <a class="nav-item" data-page="imports" onclick="navigate('imports')">
+      <i class="fa-solid fa-link" style="color:#0891b2;"></i><span class="nav-label">导入链接</span>
+    </a>
+
+    <div class="nav-section">笔记</div>
+    <a class="nav-item" data-page="notes" onclick="navigate('notes')">
+      <i class="fa-solid fa-note-sticky" style="color:#f59e0b;"></i><span class="nav-label">备忘录</span>
+    </a>
+    <a class="nav-item" data-page="markdown" onclick="navigate('markdown')">
+      <i class="fa-brands fa-markdown" style="color:#374151;"></i><span class="nav-label">Markdown</span>
+    </a>
+    <a class="nav-item" data-page="todos" onclick="navigate('todos')">
+      <i class="fa-solid fa-list-check" style="color:#16a34a;"></i><span class="nav-label">待办事项</span>
+    </a>
+
+    <div class="nav-section">管理</div>
+    <a class="nav-item" data-page="trash" onclick="navigate('trash')">
+      <i class="fa-solid fa-trash-can" style="color:#dc2626;"></i>
+      <span class="nav-label">最近删除</span>
+      <span class="nav-badge" id="trash-badge" style="display:none;">0</span>
+    </a>
+    <a class="nav-item" data-page="settings" onclick="navigate('settings')">
+      <i class="fa-solid fa-gear"></i><span class="nav-label">设置</span>
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="nav-item" style="padding:8px 0;margin:0;cursor:default;">
+      <i class="fa-brands fa-github" style="width:20px;text-align:center;flex-shrink:0;font-size:15px;"></i>
+      <span class="nav-label" style="font-size:12px;color:var(--text3);">已连接仓库</span>
+    </div>
+    <div class="storage-bar"><div class="storage-bar-fill" id="storage-fill"></div></div>
+    <div class="storage-text">
+      <span id="storage-used">0 MB</span> / <span id="storage-total">1 GB</span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main id="main">
+  <!-- TOPBAR -->
+  <header id="topbar">
+    <button class="topbar-btn" id="sidebar-toggle-btn" onclick="toggleSidebar()">
+      <i class="fa fa-bars"></i>
+    </button>
+    <div class="breadcrumb" id="breadcrumb">
+      <span class="breadcrumb-item active">首页</span>
+    </div>
+    <div class="search-wrap">
+      <i class="fa fa-search search-icon"></i>
+      <input type="text" class="search-input" id="global-search" placeholder="搜索文件、笔记…" oninput="globalSearch(this.value)">
+      <button class="search-clear" onclick="clearSearch()"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="topbar-right">
+      <div class="theme-toggle">
+        <button class="theme-btn" id="theme-light" onclick="setTheme('light')" title="浅色模式">☀️</button>
+        <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')" title="深色模式">🌙</button>
+        <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')" title="跟随系统">💻</button>
+      </div>
+      <button class="topbar-btn" onclick="showIPInfo()" title="登录IP">
+        <i class="fa fa-location-dot"></i>
+      </button>
+      <button class="topbar-btn" onclick="showSettings()" title="设置">
+        <i class="fa fa-gear"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENT -->
+  <div id="content"></div>
+</main>
+
+<!-- MOBILE FLOATING NAV -->
+<div id="mobile-nav">
+  <button class="mob-nav-btn active" onclick="navigate('home')">🏠</button>
+  <button class="mob-nav-btn" onclick="navigate('drive')">📁</button>
+  <button class="mob-nav-btn" onclick="navigate('notes')">📝</button>
+  <button class="mob-nav-btn" onclick="showUploadModal()">➕</button>
+  <button class="mob-nav-btn" onclick="toggleMobileSidebar()">☰<span class="mob-badge" style="display:none;"></span></button>
+</div>
+
+<!-- MOBILE ACTION BAR -->
+<div id="mobile-action-bar">
+  <button class="mob-action-btn" onclick="contextAction('download')"><i class="fa fa-download"></i>下载</button>
+  <button class="mob-action-btn" onclick="contextAction('move')"><i class="fa fa-arrow-right-arrow-left"></i>移动</button>
+  <button class="mob-action-btn" onclick="contextAction('copy-link')"><i class="fa fa-link"></i>复制链接</button>
+  <button class="mob-action-btn" onclick="contextAction('qr')"><i class="fa fa-qrcode"></i>二维码</button>
+  <button class="mob-action-btn" onclick="contextAction('rename')"><i class="fa fa-pen"></i>重命名</button>
+  <button class="mob-action-btn" onclick="contextAction('tags')"><i class="fa fa-tag"></i>标签</button>
+  <button class="mob-action-btn" onclick="contextAction('encrypt')"><i class="fa fa-lock"></i>加密</button>
+  <button class="mob-action-btn" onclick="contextAction('info')"><i class="fa fa-circle-info"></i>详情</button>
+  <button class="mob-action-btn danger" onclick="contextAction('delete')"><i class="fa fa-trash"></i>删除</button>
+  <button class="mob-action-btn" onclick="hideMobileActionBar()"><i class="fa fa-times"></i>关闭</button>
+</div>
+
+<!-- BACK TO TOP -->
+<button id="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="返回顶部">
+  <i class="fa fa-arrow-up"></i>
+</button>
+
+<!-- CONTEXT MENU -->
+<div id="context-menu" class="context-menu"></div>
+
+<!-- DETAIL PANEL -->
+<div id="detail-panel">
+  <div class="detail-header">
+    <button class="topbar-btn" onclick="closeDetailPanel()"><i class="fa fa-arrow-right"></i></button>
+    <h3 id="detail-name">文件详情</h3>
+    <button class="topbar-btn" onclick="contextAction('download')"><i class="fa fa-download"></i></button>
+  </div>
+  <div class="detail-preview" id="detail-preview">📄</div>
+  <div class="detail-info" id="detail-info"></div>
+</div>
+
+<!-- SELECTION BAR -->
+<div id="selection-bar">
+  <span class="sel-count" id="sel-count">已选 0 个</span>
+  <button class="btn btn-sm" onclick="bulkDownload()"><i class="fa fa-download"></i> 下载</button>
+  <button class="btn btn-sm" onclick="bulkMove()"><i class="fa fa-arrow-right-arrow-left"></i> 移动</button>
+  <button class="btn btn-sm btn-danger" onclick="bulkDelete()"><i class="fa fa-trash"></i> 删除</button>
+  <button class="btn btn-sm" onclick="clearSelection()"><i class="fa fa-times"></i></button>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- MODALS -->
+
+<!-- Upload Modal -->
+<div id="upload-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📤</span><h3>上传文件</h3>
+      <button class="modal-close" onclick="closeModal('upload-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <p>拖拽文件到此处，或 <span>点击选择文件</span></p>
+        <p style="font-size:11px;color:var(--text3);margin-top:4px;">支持所有文件类型，最大 100MB</p>
+      </div>
+      <input type="file" id="file-input" multiple style="display:none;" onchange="handleFileSelect(this.files)">
+      <div id="upload-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="form-group" style="margin-top:16px;">
+        <label class="form-label">目标文件夹</label>
+        <select class="form-select" id="upload-folder">
+          <option value="">根目录</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">添加标签</label>
+        <div class="tags-input-wrap" id="upload-tags-wrap">
+          <input type="text" id="upload-tag-input" placeholder="输入后回车添加标签…" onkeydown="handleTagInput(event,'upload')">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">文件分类</label>
+        <select class="form-select" id="upload-category">
+          <option value="">未分类</option>
+          <option value="work">💼 工作</option>
+          <option value="personal">👤 个人</option>
+          <option value="project">🚀 项目</option>
+          <option value="archive">🗃️ 归档</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('upload-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmUpload()"><i class="fa fa-upload"></i> 开始上传</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Folder Modal -->
+<div id="folder-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📁</span><h3>新建文件夹</h3>
+      <button class="modal-close" onclick="closeModal('folder-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">文件夹名称</label>
+        <input class="form-input" id="folder-name-input" placeholder="我的文件夹" onkeydown="if(event.key==='Enter')confirmNewFolder()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">图标</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="folder-icon-picker">
+          <!-- Icons injected by JS -->
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">分类标签</label>
+        <div class="tags-input-wrap" id="folder-tags-wrap">
+          <input type="text" id="folder-tag-input" placeholder="输入后回车…" onkeydown="handleTagInput(event,'folder')">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:12px;">
+        <label class="form-label" style="margin:0;">🔒 文件夹加密</label>
+        <label class="toggle-switch">
+          <input type="checkbox" id="folder-encrypt-toggle" onchange="toggleFolderEncrypt(this)">
+          <div class="toggle-slider"></div>
+        </label>
+      </div>
+      <div id="folder-encrypt-fields" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">设置密码</label>
+          <input class="form-input" type="password" id="folder-password" placeholder="输入访问密码">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('folder-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmNewFolder()">✨ 创建文件夹</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename Modal -->
+<div id="rename-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>✏️</span><h3>重命名</h3>
+      <button class="modal-close" onclick="closeModal('rename-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">新名称</label>
+        <input class="form-input" id="rename-input" placeholder="输入新名称" onkeydown="if(event.key==='Enter')confirmRename()">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('rename-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmRename()">✅ 确认重命名</button>
+    </div>
+  </div>
+</div>
+
+<!-- Move Modal -->
+<div id="move-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📦</span><h3>移动到文件夹</h3>
+      <button class="modal-close" onclick="closeModal('move-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="folder-tree" style="max-height:320px;overflow-y:auto;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('move-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmMove()">📦 移动到此处</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div id="qr-modal" class="modal-overlay">
+  <div class="modal" style="max-width:340px;">
+    <div class="modal-header">
+      <span>📱</span><h3>下载链接二维码</h3>
+      <button class="modal-close" onclick="closeModal('qr-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="qr-modal-content" class="qr-modal-content">
+        <div id="qr-canvas" style="padding:12px;background:white;border-radius:var(--radius);"></div>
+        <p id="qr-url-text" style="font-size:11px;color:var(--text3);text-align:center;word-break:break-all;"></p>
+        <button class="btn btn-primary" onclick="copyQRUrl()"><i class="fa fa-copy"></i> 复制链接</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div id="preview-modal" class="modal-overlay" onclick="if(event.target===this)closeModal('preview-modal')">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="preview-icon">📄</span>
+      <h3 id="preview-filename">文件预览</h3>
+      <button class="topbar-btn" onclick="contextAction('download')" title="下载"><i class="fa fa-download"></i></button>
+      <button class="modal-close" onclick="closeModal('preview-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="padding:12px;">
+      <div id="preview-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- New Note / File Modal -->
+<div id="new-note-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📝</span><h3>新建文件</h3>
+      <button class="modal-close" onclick="closeModal('new-note-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">文件名（含扩展名）</label>
+        <input class="form-input" id="new-note-name" placeholder="例如：notes.md、readme.txt、index.html">
+      </div>
+      <div class="form-group">
+        <label class="form-label">初始内容（可选）</label>
+        <textarea class="form-textarea" id="new-note-content" placeholder="在此输入初始内容…" style="min-height:120px;font-family:var(--mono);"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('new-note-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmNewNote()">✨ 创建文件</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Link Modal -->
+<div id="import-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🔗</span><h3>导入链接文件</h3>
+      <button class="modal-close" onclick="closeModal('import-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text3);margin-bottom:16px;">导入的文件不占用存储空间，仅保存链接引用，点击可在线预览或下载。</p>
+      <div class="form-group">
+        <label class="form-label">文件链接 URL</label>
+        <input class="form-input" id="import-url" placeholder="https://…">
+      </div>
+      <div class="form-group">
+        <label class="form-label">显示名称</label>
+        <input class="form-input" id="import-name" placeholder="文件名称">
+      </div>
+      <div class="form-group">
+        <label class="form-label">描述（可选）</label>
+        <input class="form-input" id="import-desc" placeholder="文件来源、说明…">
+      </div>
+      <div class="form-group">
+        <label class="form-label">标签</label>
+        <div class="tags-input-wrap" id="import-tags-wrap">
+          <input type="text" id="import-tag-input" placeholder="输入后回车…" onkeydown="handleTagInput(event,'import')">
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:4px;">
+        <label class="form-label">批量导入（每行一个 URL）</label>
+        <textarea class="form-textarea" id="import-bulk" placeholder="https://example.com/file1.pdf&#10;https://example.com/file2.zip" style="min-height:80px;font-family:var(--mono);font-size:12px;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('import-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmImport()">🔗 导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Token Modal -->
+<div id="token-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🔑</span><h3>配置 GitHub 访问</h3>
+      <button class="modal-close" onclick="closeModal('token-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--warning-bg);border:1px solid var(--warning);border-radius:var(--radius);padding:12px;margin-bottom:16px;font-size:13px;color:var(--warning);">
+        <i class="fa fa-triangle-exclamation"></i> 请使用 Fine-grained Personal Access Token，仅授予必要仓库权限。
+      </div>
+      <div class="form-group">
+        <label class="form-label">GitHub Token</label>
+        <div class="input-group">
+          <input class="form-input" type="password" id="github-token" placeholder="github_pat_…">
+          <button class="btn" onclick="toggleTokenVisibility()"><i class="fa fa-eye"></i></button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">仓库（用户名/仓库名）</label>
+        <input class="form-input" id="github-repo" placeholder="username/my-drive">
+      </div>
+      <div class="form-group">
+        <label class="form-label">分支（默认 main）</label>
+        <input class="form-input" id="github-branch" value="main">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('token-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveGitHubConfig()">💾 保存配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- Encrypt Modal -->
+<div id="encrypt-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🔐</span><h3>下载加密</h3>
+      <button class="modal-close" onclick="closeModal('encrypt-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text3);margin-bottom:16px;">为文件下载链接设置访问密码，他人需要密码才能下载。</p>
+      <div class="form-group">
+        <label class="form-label">访问密码</label>
+        <input class="form-input" type="password" id="encrypt-password" placeholder="至少 6 位">
+      </div>
+      <div class="form-group">
+        <label class="form-label">确认密码</label>
+        <input class="form-input" type="password" id="encrypt-confirm" placeholder="再次输入密码">
+      </div>
+      <div class="form-group">
+        <label class="form-label">有效期</label>
+        <select class="form-select" id="encrypt-expire">
+          <option value="0">永久有效</option>
+          <option value="1">1 天</option>
+          <option value="7">7 天</option>
+          <option value="30">30 天</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('encrypt-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmEncrypt()">🔐 设置加密</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Tags Modal -->
+<div id="tags-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🏷️</span><h3>编辑标签与分类</h3>
+      <button class="modal-close" onclick="closeModal('tags-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">标签</label>
+        <div class="tags-input-wrap" id="edit-tags-wrap">
+          <input type="text" id="edit-tag-input" placeholder="输入后回车…" onkeydown="handleTagInput(event,'edit')">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">分类</label>
+        <select class="form-select" id="edit-category">
+          <option value="">未分类</option>
+          <option value="work">💼 工作</option>
+          <option value="personal">👤 个人</option>
+          <option value="project">🚀 项目</option>
+          <option value="archive">🗃️ 归档</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('tags-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmEditTags()">✅ 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Note Editor Modal -->
+<div id="note-editor-modal" class="modal-overlay" onclick="if(event.target===this&&noteEditorSafe)closeModal('note-editor-modal')">
+  <div class="modal" style="max-width:800px;width:95vw;">
+    <div class="modal-header">
+      <span>📝</span>
+      <h3 id="note-editor-title">新建备忘录</h3>
+      <button class="topbar-btn" onclick="exportNote('md')" title="导出 Markdown"><i class="fa fa-file-code"></i></button>
+      <button class="topbar-btn" onclick="exportNote('pdf')" title="导出 PDF"><i class="fa fa-file-pdf"></i></button>
+      <button class="modal-close" onclick="closeNoteEditor()"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="padding:16px;">
+      <input class="form-input" id="note-title-input" placeholder="备忘录标题…" style="margin-bottom:12px;font-size:16px;font-weight:600;">
+      <div class="note-tabs">
+        <button class="note-tab active" onclick="switchNoteTab('edit')">✏️ 编辑</button>
+        <button class="note-tab" onclick="switchNoteTab('preview')">👁️ 预览</button>
+        <button class="note-tab" onclick="switchNoteTab('split')">⚡ 分屏</button>
+      </div>
+      <div id="editor-area">
+        <div class="editor-toolbar">
+          <button class="editor-btn" onclick="execCmd('bold')" title="加粗"><i class="fa fa-bold"></i></button>
+          <button class="editor-btn" onclick="execCmd('italic')" title="斜体"><i class="fa fa-italic"></i></button>
+          <button class="editor-btn" onclick="execCmd('underline')" title="下划线"><i class="fa fa-underline"></i></button>
+          <div class="editor-sep"></div>
+          <button class="editor-btn" onclick="insertHeading(1)" title="H1">H1</button>
+          <button class="editor-btn" onclick="insertHeading(2)" title="H2">H2</button>
+          <button class="editor-btn" onclick="insertHeading(3)" title="H3">H3</button>
+          <div class="editor-sep"></div>
+          <button class="editor-btn" title="颜色" onclick="showColorPicker()"><i class="fa fa-palette"></i></button>
+          <button class="editor-btn" title="荧光笔" onclick="execCmd('hiliteColor','#fef08a')"><i class="fa fa-highlighter"></i></button>
+          <div class="editor-sep"></div>
+          <button class="editor-btn" onclick="insertTable()" title="插入表格"><i class="fa fa-table"></i></button>
+          <button class="editor-btn" onclick="execCmd('insertUnorderedList')" title="无序列表"><i class="fa fa-list-ul"></i></button>
+          <button class="editor-btn" onclick="execCmd('insertOrderedList')" title="有序列表"><i class="fa fa-list-ol"></i></button>
+          <div class="editor-sep"></div>
+          <button class="editor-btn" onclick="execCmd('undo')" title="撤销"><i class="fa fa-rotate-left"></i></button>
+          <button class="editor-btn" onclick="execCmd('redo')" title="重做"><i class="fa fa-rotate-right"></i></button>
+        </div>
+        <div id="editor-split" style="display:flex;">
+          <div id="editor-content" contenteditable="true" style="flex:1;" onkeyup="onEditorInput()" oninput="onEditorInput()"></div>
+          <div id="editor-preview" class="preview-area" style="flex:1;border-left:1px solid var(--border);display:none;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeNoteEditor()">关闭</button>
+      <button class="btn btn-primary" onclick="saveNote()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Folder Password Modal -->
+<div id="folder-pw-modal" class="modal-overlay">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <span>🔒</span><h3>输入文件夹密码</h3>
+      <button class="modal-close" onclick="closeModal('folder-pw-modal')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text3);margin-bottom:16px;">该文件夹已加密，请输入密码以访问。</p>
+      <div class="form-group">
+        <label class="form-label">访问密码</label>
+        <input class="form-input" type="password" id="folder-pw-input" placeholder="输入密码" onkeydown="if(event.key==='Enter')confirmFolderPassword()">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('folder-pw-modal')">取消</button>
+      <button class="btn btn-primary" onclick="confirmFolderPassword()">🔓 解锁</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<script>
+// ======================================================
+// GITDRIVE — COMPLETE APPLICATION LOGIC
+// ======================================================
+
+// ============= STATE =============
+const state = {
+  theme: 'auto',
+  colorTheme: 'blue',
+  view: 'grid', // grid | list
+  currentPage: 'home',
+  currentFolder: null, // null = root
+  selectedFiles: new Set(),
+  contextTarget: null,
+  folderPath: [], // breadcrumb [{id,name}]
+  moveTarget: null,
+  searchQuery: '',
+  sortBy: 'date', // name|date|size|type
+  sortDir: 'desc',
+  editingNoteId: null,
+  editingNoteName: null,
+  noteTab: 'edit',
+  uploadTags: [],
+  folderTags: [],
+  importTags: [],
+  editTags: [],
+  selectedFolderIcon: '📁',
+  pendingFolderPassword: null, // folder id awaiting password
+  currentQRUrl: '',
+  currentEditTagsFileId: null,
+  githubConfig: { token: '', repo: '', branch: 'main' },
+};
+
+// ============= DATA =============
+let data = {
+  files: [],
+  folders: [],
+  notes: [],
+  todos: [],
+  trash: [],
+  activity: [],
+};
+
+// ============= INIT =============
+function init() {
+  loadFromStorage();
+  applyTheme();
+  navigate('home');
+  setupScrollListener();
+  setupKeyboardShortcuts();
+  injectFolderIconPicker();
+  updateStorageUI();
+  updateTrashBadge();
+  // Demo data if empty
+  if (!data.files.length) seedDemoData();
+  renderPage();
+}
+
+function seedDemoData() {
+  const now = Date.now();
+  data.folders = [
+    { id: 'f1', name: '📸 相册', parent: null, tags: ['个人'], encrypted: false, created: now - 86400000*5, icon: '📸' },
+    { id: 'f2', name: '📄 文档', parent: null, tags: ['工作'], encrypted: false, created: now - 86400000*3, icon: '📄' },
+    { id: 'f3', name: '🚀 项目资料', parent: null, tags: ['项目'], encrypted: true, password: '1234', created: now - 86400000, icon: '🚀' },
+    { id: 'f4', name: '💻 代码备份', parent: 'f3', tags: [], encrypted: false, created: now - 3600000*2, icon: '💻' },
+  ];
+  data.files = [
+    { id: 'fi1', name: 'README.md', size: 2048, type: 'doc', ext: 'md', folder: null, tags: ['readme','文档'], category: 'work', fav: false, created: now - 86400000*2, url: '', encrypted: false, isLink: false },
+    { id: 'fi2', name: 'logo.png', size: 51200, type: 'img', ext: 'png', folder: null, tags: ['logo'], category: 'work', fav: true, created: now - 86400000, url: 'https://placehold.co/400x300/e0f2fe/0ea5e9?text=logo.png', encrypted: false, isLink: false },
+    { id: 'fi3', name: 'demo_video.mp4', size: 10485760, type: 'video', ext: 'mp4', folder: 'f1', tags: ['演示'], category: 'personal', fav: false, created: now - 3600000*5, url: '', encrypted: false, isLink: false },
+    { id: 'fi4', name: 'report.pdf', size: 512000, type: 'pdf', ext: 'pdf', folder: 'f2', tags: ['报告','2024'], category: 'work', fav: false, created: now - 3600000*3, url: '', encrypted: false, isLink: false },
+    { id: 'fi5', name: 'index.html', size: 8192, type: 'code', ext: 'html', folder: 'f4', tags: ['前端'], category: 'project', fav: false, created: now - 3600000*2, url: '', encrypted: false, isLink: false },
+    { id: 'fi6', name: 'style.css', size: 4096, type: 'code', ext: 'css', folder: 'f4', tags: ['前端'], category: 'project', fav: false, created: now - 3600000*2, url: '', encrypted: false, isLink: false },
+    { id: 'fi7', name: 'cover.jpg', size: 153600, type: 'img', ext: 'jpg', folder: 'f1', tags: ['封面'], category: 'personal', fav: true, created: now - 3600000, url: 'https://placehold.co/400x300/fce7f3/db2777?text=cover.jpg', encrypted: false, isLink: false },
+    { id: 'fi8', name: 'song.mp3', size: 5242880, type: 'audio', ext: 'mp3', folder: null, tags: ['音乐'], category: 'personal', fav: false, created: now - 600000, url: '', encrypted: false, isLink: false },
+    { id: 'li1', name: 'Claude AI 官网', size: 0, type: 'link', ext: 'link', folder: null, tags: ['AI'], category: 'work', fav: false, created: now - 86400000, url: 'https://claude.ai', encrypted: false, isLink: true, desc: 'Anthropic Claude 人工智能助手' },
+  ];
+  data.notes = [
+    { id: 'n1', title: '📋 本周工作计划', content: '<h2>工作要点</h2><p>完成项目需求分析，与团队评审设计稿。</p><ul><li>整理文档</li><li>代码审查</li></ul>', created: now - 86400000, updated: now - 3600000 },
+    { id: 'n2', title: '💡 灵感记录', content: '<p>新的产品功能想法：<mark>自动化备份</mark>与<strong>版本控制</strong>结合</p>', created: now - 86400000*2, updated: now - 86400000 },
+  ];
+  data.todos = [
+    { id: 't1', text: '配置 GitHub Token', done: true, created: now - 86400000, priority: 'high' },
+    { id: 't2', text: '上传项目文档', done: false, created: now - 3600000*2, priority: 'medium' },
+    { id: 't3', text: '整理相册文件夹', done: false, created: now - 3600000, priority: 'low' },
+  ];
+  data.activity = [
+    { type: 'upload', text: '上传了 logo.png', time: now - 86400000, icon: '📤' },
+    { type: 'note', text: '创建了备忘录', time: now - 86400000*2, icon: '📝' },
+    { type: 'upload', text: '上传了 report.pdf', time: now - 3600000*3, icon: '📤' },
+  ];
+  saveToStorage();
+}
+
+function saveToStorage() {
+  localStorage.setItem('gitdrive_data', JSON.stringify(data));
+  localStorage.setItem('gitdrive_state', JSON.stringify({ theme: state.theme, colorTheme: state.colorTheme, view: state.view, githubConfig: state.githubConfig }));
+}
+
+function loadFromStorage() {
+  try {
+    const d = localStorage.getItem('gitdrive_data');
+    if (d) data = JSON.parse(d);
+    const s = localStorage.getItem('gitdrive_state');
+    if (s) { const ps = JSON.parse(s); Object.assign(state, ps); }
+  } catch(e) {}
+  document.documentElement.setAttribute('data-color', state.colorTheme || 'blue');
+  syncThemeBtns();
+}
+
+// ============= THEME =============
+function setTheme(mode) {
+  state.theme = mode;
+  applyTheme();
+  saveToStorage();
+  syncThemeBtns();
+}
+
+function applyTheme() {
+  const html = document.documentElement;
+  if (state.theme === 'auto') {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    html.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } else {
+    html.setAttribute('data-theme', state.theme);
+  }
+}
+
+function syncThemeBtns() {
+  ['light','dark','auto'].forEach(t => {
+    document.getElementById('theme-'+t)?.classList.toggle('active', state.theme === t);
+  });
+}
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (state.theme === 'auto') applyTheme();
+});
+
+function setColorTheme(c) {
+  state.colorTheme = c;
+  document.documentElement.setAttribute('data-color', c);
+  saveToStorage();
+  document.querySelectorAll('.color-dot').forEach(d => d.classList.toggle('active', d.dataset.color === c));
+}
+
+// ============= SIDEBAR =============
+let sidebarCollapsed = false;
+let isMobile = () => window.innerWidth <= 768;
+
+function toggleSidebar() {
+  if (isMobile()) {
+    toggleMobileSidebar();
+  } else {
+    sidebarCollapsed = !sidebarCollapsed;
+    document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+    document.getElementById('main').classList.toggle('sidebar-collapsed', sidebarCollapsed);
+    document.getElementById('sidebar-collapse-btn').innerHTML = sidebarCollapsed
+      ? '<i class="fa fa-chevron-right"></i>'
+      : '<i class="fa fa-chevron-left"></i>';
+  }
+}
+
+function toggleMobileSidebar() {
+  document.getElementById('sidebar').classList.toggle('mobile-open');
+}
+
+document.getElementById('sidebar-collapse-btn')?.addEventListener('click', toggleSidebar);
+
+// Close sidebar on outside click (mobile)
+document.addEventListener('click', e => {
+  if (isMobile()) {
+    const sidebar = document.getElementById('sidebar');
+    const btn = document.getElementById('sidebar-toggle-btn');
+    if (sidebar.classList.contains('mobile-open') && !sidebar.contains(e.target) && e.target !== btn) {
+      sidebar.classList.remove('mobile-open');
+    }
+  }
+});
+
+// ============= NAVIGATION =============
+function navigate(page, folderId = null) {
+  state.currentPage = page;
+  if (page === 'drive') {
+    if (folderId !== undefined && folderId !== 'same') {
+      state.currentFolder = folderId;
+      buildBreadcrumb(folderId);
+    }
+  } else {
+    state.currentFolder = null;
+    state.folderPath = [];
+    state.selectedFiles.clear();
+    updateSelectionBar();
+  }
+  // Active nav
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.page === page));
+  // Mobile nav
+  document.querySelectorAll('.mob-nav-btn').forEach((btn, i) => {
+    const pages = ['home','drive','notes','',''];
+    btn.classList.toggle('active', pages[i] === page);
+  });
+  // Breadcrumb for non-drive
+  if (page !== 'drive') {
+    const labels = { home:'首页概览', favorites:'收藏夹', recent:'最近文件', shared:'共享文件', images:'图片', videos:'视频', docs:'文档', audio:'音频', code:'代码', imports:'导入链接', notes:'备忘录', markdown:'Markdown', todos:'待办事项', trash:'最近删除', settings:'设置' };
+    document.getElementById('breadcrumb').innerHTML = `<span class="breadcrumb-item active">${labels[page]||page}</span>`;
+  }
+  // Close mobile sidebar
+  if (isMobile()) document.getElementById('sidebar').classList.remove('mobile-open');
+  renderPage();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildBreadcrumb(folderId) {
+  state.folderPath = [];
+  let current = folderId;
+  while (current) {
+    const folder = data.folders.find(f => f.id === current);
+    if (!folder) break;
+    state.folderPath.unshift({ id: folder.id, name: folder.name });
+    current = folder.parent;
+  }
+  renderBreadcrumb();
+}
+
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  let html = `<span class="breadcrumb-item" onclick="navigateDrive(null)">📁 网盘</span>`;
+  state.folderPath.forEach((item, i) => {
+    html += `<span class="breadcrumb-sep">/</span>`;
+    const isLast = i === state.folderPath.length - 1;
+    html += `<span class="breadcrumb-item ${isLast ? 'active' : ''}" onclick="navigateDrive('${item.id}')">${item.name}</span>`;
+  });
+  if (!state.folderPath.length) {
+    html = `<span class="breadcrumb-item active">📁 我的网盘</span>`;
+  }
+  bc.innerHTML = html;
+}
+
+function navigateDrive(folderId) {
+  navigate('drive', folderId);
+}
+
+// ============= RENDER =============
+function renderPage() {
+  const content = document.getElementById('content');
+  content.className = 'fade-in';
+  // Reset animation
+  content.classList.remove('fade-in');
+  requestAnimationFrame(() => content.classList.add('fade-in'));
+
+  const pages = {
+    home: renderHome,
+    drive: renderDrive,
+    favorites: renderFavorites,
+    recent: renderRecent,
+    shared: renderShared,
+    images: () => renderFiltered('img', '🖼️ 图片', 'image'),
+    videos: () => renderFiltered('video', '🎬 视频', 'video'),
+    docs: () => renderFiltered('doc', '📄 文档', 'doc'),
+    audio: () => renderFiltered('audio', '🎵 音频', 'audio'),
+    code: () => renderFiltered('code', '💻 代码', 'code'),
+    imports: renderImports,
+    notes: renderNotes,
+    markdown: renderMarkdown,
+    todos: renderTodos,
+    trash: renderTrash,
+    settings: renderSettings,
+  };
+  (pages[state.currentPage] || renderHome)();
+}
+
+// ============= HOME =============
+function renderHome() {
+  const totalFiles = data.files.filter(f => !f.deleted).length;
+  const totalSize = data.files.reduce((s, f) => s + (f.size || 0), 0);
+  const recentFiles = [...data.files].filter(f => !f.deleted).sort((a, b) => b.created - a.created).slice(0, 8);
+  const favFiles = data.files.filter(f => f.fav && !f.deleted).slice(0, 4);
+
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">👋 欢迎使用 GitDrive</h1>
+          <p class="page-subtitle">基于 GitHub 的智能网盘管理系统</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="showUploadModal()"><i class="fa fa-upload"></i> 上传文件</button>
+          <button class="btn" onclick="showNewFolderModal()"><i class="fa fa-folder-plus"></i> 新建文件夹</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--accent-bg);">📁</div>
+        <div class="stat-value">${data.folders.length}</div>
+        <div class="stat-label">文件夹</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef3c7;">📄</div>
+        <div class="stat-value">${totalFiles}</div>
+        <div class="stat-label">文件总数</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#d1fae5;">💾</div>
+        <div class="stat-value">${formatSize(totalSize)}</div>
+        <div class="stat-label">已使用空间</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fce7f3;">⭐</div>
+        <div class="stat-value">${favFiles.length}</div>
+        <div class="stat-label">收藏文件</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#ede9fe;">📝</div>
+        <div class="stat-value">${data.notes.length}</div>
+        <div class="stat-label">备忘录</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fee2e2;">🗑️</div>
+        <div class="stat-value">${data.trash.length}</div>
+        <div class="stat-label">回收站</div>
+      </div>
+    </div>
+
+    ${favFiles.length ? `
+    <div style="margin-bottom:24px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h2 style="font-size:16px;font-weight:600;">⭐ 收藏文件</h2>
+        <button class="btn btn-sm" onclick="navigate('favorites')">查看全部 →</button>
+      </div>
+      <div class="file-grid">${favFiles.map(f => renderFileCard(f)).join('')}</div>
+    </div>` : ''}
+
+    <div style="margin-bottom:24px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h2 style="font-size:16px;font-weight:600;">🕒 最近文件</h2>
+        <button class="btn btn-sm" onclick="navigate('recent')">查看全部 →</button>
+      </div>
+      ${recentFiles.length ? `<div class="file-grid">${recentFiles.map(f => renderFileCard(f)).join('')}</div>` : '<div class="empty-state" style="padding:40px;"><div class="empty-state-icon">📭</div><h3>暂无文件</h3><p>点击上传文件开始使用</p></div>'}
+    </div>
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h2 style="font-size:16px;font-weight:600;">📋 最近活动</h2>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);overflow:hidden;">
+        ${data.activity.length ? data.activity.slice(0,5).map(a => `
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);">
+            <span style="font-size:20px;">${a.icon}</span>
+            <span style="flex:1;font-size:13px;color:var(--text2);">${a.text}</span>
+            <span style="font-size:11px;color:var(--text3);">${formatRelTime(a.time)}</span>
+          </div>
+        `).join('') : '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;">暂无活动记录</div>'}
+      </div>
+    </div>
+  `;
+}
+
+// ============= DRIVE =============
+function renderDrive() {
+  const folderId = state.currentFolder;
+  const subFolders = data.folders.filter(f => f.parent === folderId && !f.deleted);
+  let files = data.files.filter(f => f.folder === folderId && !f.deleted);
+
+  // Apply search
+  if (state.searchQuery) {
+    const q = state.searchQuery.toLowerCase();
+    files = files.filter(f => f.name.toLowerCase().includes(q) || (f.tags||[]).some(t => t.toLowerCase().includes(q)));
+  }
+
+  // Sort
+  files = sortItems(files);
+  const folders = sortItems(subFolders, true);
+
+  renderBreadcrumb();
+
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="btn btn-primary" onclick="showUploadModal()"><i class="fa fa-upload"></i> <span class="hide-xs">上传</span></button>
+        <button class="btn" onclick="showNewFolderModal()"><i class="fa fa-folder-plus"></i> <span class="hide-xs">新建文件夹</span></button>
+        <button class="btn" onclick="showNewNoteModal()"><i class="fa fa-file-circle-plus"></i> <span class="hide-xs">新建文件</span></button>
+        <button class="btn" onclick="showImportModal()"><i class="fa fa-link"></i> <span class="hide-xs">导入链接</span></button>
+        ${state.selectedFiles.size ? `<button class="btn btn-danger btn-sm" onclick="bulkDelete()"><i class="fa fa-trash"></i> 删除 ${state.selectedFiles.size} 个</button>` : ''}
+      </div>
+      <div class="toolbar-right">
+        <select class="form-select" style="width:auto;height:36px;font-size:12px;" onchange="setSortBy(this.value)">
+          <option value="date" ${state.sortBy==='date'?'selected':''}>📅 日期</option>
+          <option value="name" ${state.sortBy==='name'?'selected':''}>🔤 名称</option>
+          <option value="size" ${state.sortBy==='size'?'selected':''}>📏 大小</option>
+          <option value="type" ${state.sortBy==='type'?'selected':''}>📂 类型</option>
+        </select>
+        <div class="view-toggles">
+          <button class="view-btn ${state.view==='grid'?'active':''}" onclick="setView('grid')" title="网格"><i class="fa fa-grip"></i></button>
+          <button class="view-btn ${state.view==='list'?'active':''}" onclick="setView('list')" title="列表"><i class="fa fa-list"></i></button>
+        </div>
+      </div>
+    </div>
+
+    ${state.view === 'list' ? `
+    <div class="list-header">
+      <div style="width:20px;"></div>
+      <div style="width:40px;"></div>
+      <div class="col-name sort-btn ${state.sortBy==='name'?state.sortDir:''}" onclick="setSortBy('name')">名称</div>
+      <div class="col-type">类型</div>
+      <div class="col-size sort-btn ${state.sortBy==='size'?state.sortDir:''}" onclick="setSortBy('size')">大小</div>
+      <div class="col-date sort-btn ${state.sortBy==='date'?state.sortDir:''}" onclick="setSortBy('date')">修改日期</div>
+      <div style="width:40px;"></div>
+    </div>` : ''}
+
+    <div class="file-grid ${state.view === 'list' ? 'list-view' : ''}" id="file-grid">
+      ${folders.map(f => renderFolderCard(f)).join('')}
+      ${files.map(f => renderFileCard(f)).join('')}
+      ${(!folders.length && !files.length) ? `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="empty-state-icon">📭</div>
+          <h3>文件夹为空</h3>
+          <p>上传文件或新建文件夹开始使用</p>
+          <button class="btn btn-primary" onclick="showUploadModal()">📤 上传文件</button>
+        </div>` : ''}
+    </div>
+  `;
+}
+
+// ============= FILTERED PAGES =============
+function renderFiltered(type, title, icon) {
+  let files = data.files.filter(f => f.type === type && !f.deleted);
+  if (state.searchQuery) {
+    const q = state.searchQuery.toLowerCase();
+    files = files.filter(f => f.name.toLowerCase().includes(q) || (f.tags||[]).some(t => t.toLowerCase().includes(q)));
+  }
+  files = sortItems(files);
+  renderFileListPage(title, files);
+}
+
+function renderFavorites() {
+  const files = data.files.filter(f => f.fav && !f.deleted);
+  renderFileListPage('⭐ 收藏夹', files);
+}
+
+function renderRecent() {
+  const files = [...data.files].filter(f => !f.deleted).sort((a, b) => b.created - a.created).slice(0, 50);
+  renderFileListPage('🕒 最近文件', files);
+}
+
+function renderShared() {
+  renderFileListPage('🔗 共享文件', []);
+}
+
+function renderImports() {
+  const files = data.files.filter(f => f.isLink && !f.deleted);
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div><h1 class="page-title">🔗 导入链接文件</h1><p class="page-subtitle">通过链接引用的文件，点击在线预览或下载</p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="showImportModal()"><i class="fa fa-plus"></i> 导入链接</button>
+          <button class="btn" onclick="exportLinks()"><i class="fa fa-file-export"></i> 批量导出</button>
+        </div>
+      </div>
+    </div>
+    <div class="file-grid ${state.view==='list'?'list-view':''}">
+      ${files.map(f => renderFileCard(f)).join('')}
+      ${!files.length ? '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">🔗</div><h3>暂无导入链接</h3><p>导入他人分享的文件链接，可在线预览或下载</p><button class="btn btn-primary" onclick="showImportModal()">导入链接</button></div>' : ''}
+    </div>
+  `;
+}
+
+function renderFileListPage(title, files) {
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <h1 class="page-title">${title}</h1>
+        <div style="display:flex;gap:8px;">
+          <div class="view-toggles">
+            <button class="view-btn ${state.view==='grid'?'active':''}" onclick="setView('grid')"><i class="fa fa-grip"></i></button>
+            <button class="view-btn ${state.view==='list'?'active':''}" onclick="setView('list')"><i class="fa fa-list"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="file-grid ${state.view==='list'?'list-view':''}">
+      ${files.map(f => renderFileCard(f)).join('')}
+      ${!files.length ? `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">📭</div><h3>暂无文件</h3></div>` : ''}
+    </div>
+  `;
+}
+
+// ============= FILE CARD =============
+function getFileTypeClass(type) {
+  const map = { img: 'ft-img', video: 'ft-video', audio: 'ft-audio', doc: 'ft-doc', code: 'ft-code', pdf: 'ft-pdf', archive: 'ft-archive', link: 'ft-doc' };
+  return map[type] || 'ft-other';
+}
+function getFileEmoji(type, ext) {
+  const extMap = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', rar: '🗜️', mp3: '🎵', wav: '🎵', mp4: '🎬', mov: '🎬', jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🎞️', webp: '🖼️', svg: '🎨', html: '🌐', css: '🎨', js: '⚡', ts: '💙', py: '🐍', json: '📋', md: '📝', txt: '📄', link: '🔗' };
+  if (extMap[ext]) return extMap[ext];
+  const typeMap = { img: '🖼️', video: '🎬', audio: '🎵', doc: '📄', code: '💻', pdf: '📕', archive: '🗜️', link: '🔗' };
+  return typeMap[type] || '📄';
+}
+
+function renderFileCard(file) {
+  const emoji = getFileEmoji(file.type, file.ext);
+  const typeClass = getFileTypeClass(file.type);
+  const isImg = file.type === 'img' && file.url;
+  const isSelected = state.selectedFiles.has(file.id);
+  const favIcon = file.fav ? '⭐' : '☆';
+
+  if (state.view === 'list') {
+    return `
+      <div class="file-card ${isSelected ? 'selected' : ''} ${file.isLink ? 'link-file-card' : ''} ${file.fav ? 'favorited' : ''}"
+           onclick="handleFileClick(event,'${file.id}')"
+           oncontextmenu="showContextMenu(event,'${file.id}','file')"
+           ondblclick="openFile('${file.id}')"
+           data-id="${file.id}">
+        <div class="file-select-check" onclick="toggleSelect(event,'${file.id}')">
+          ${isSelected ? '<i class="fa fa-check" style="font-size:10px;"></i>' : ''}
+        </div>
+        <div class="file-card-preview ${typeClass}" style="width:40px;height:40px;border-radius:8px;">
+          ${isImg ? `<img src="${file.url}" alt="${file.name}">` : emoji}
+          ${file.isLink ? '<span style="position:absolute;bottom:2px;right:2px;font-size:10px;">🔗</span>' : ''}
+        </div>
+        <div class="file-card-info">
+          <div class="file-card-name">${file.name}</div>
+          <div class="file-card-meta-row">
+            <span class="file-card-date">${formatDate(file.created)}</span>
+            ${file.tags?.length ? `<span class="tag">${file.tags[0]}</span>` : ''}
+          </div>
+        </div>
+        <span class="file-card-size">${file.size ? formatSize(file.size) : '—'}</span>
+        <span class="file-card-date">${formatDate(file.created)}</span>
+        <button class="topbar-btn" style="flex-shrink:0;" onclick="showContextMenuBtn(event,'${file.id}','file')"><i class="fa fa-ellipsis"></i></button>
+      </div>`;
+  }
+
+  return `
+    <div class="file-card ${isSelected ? 'selected' : ''} ${file.isLink ? 'link-file-card' : ''} ${file.fav ? 'favorited' : ''}"
+         onclick="handleFileClick(event,'${file.id}')"
+         oncontextmenu="showContextMenu(event,'${file.id}','file')"
+         ondblclick="openFile('${file.id}')"
+         data-id="${file.id}">
+      <div class="file-select-check" onclick="toggleSelect(event,'${file.id}')">
+        ${isSelected ? '<i class="fa fa-check" style="font-size:10px;"></i>' : ''}
+      </div>
+      <button class="file-fav" onclick="toggleFav(event,'${file.id}')">${favIcon}</button>
+      <div class="file-card-preview ${typeClass}">
+        ${isImg ? `<img src="${file.url}" alt="${file.name}">` : `<span>${emoji}</span>`}
+        ${file.encrypted ? '<div class="lock-badge">🔐 加密</div>' : ''}
+        ${file.isLink ? '<div class="lock-badge" style="background:rgba(37,99,235,0.7);">🔗 链接</div>' : ''}
+      </div>
+      <div class="file-card-info">
+        <div class="file-card-name" title="${file.name}">${file.name}</div>
+        <div class="file-card-meta">${file.size ? formatSize(file.size) : '链接文件'}</div>
+        ${file.tags?.length ? `<div class="file-card-tags">${file.tags.slice(0,2).map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// ============= FOLDER CARD =============
+function renderFolderCard(folder) {
+  const subFolderCount = data.folders.filter(f => f.parent === folder.id).length;
+  const fileCount = data.files.filter(f => f.folder === folder.id && !f.deleted).length;
+  const isSelected = state.selectedFiles.has(folder.id);
+
+  if (state.view === 'list') {
+    return `
+      <div class="file-card folder-card ${isSelected ? 'selected' : ''}"
+           onclick="handleFolderClick(event,'${folder.id}')"
+           oncontextmenu="showContextMenu(event,'${folder.id}','folder')"
+           data-id="${folder.id}">
+        <div class="file-select-check" onclick="toggleSelect(event,'${folder.id}')">
+          ${isSelected ? '<i class="fa fa-check" style="font-size:10px;"></i>' : ''}
+        </div>
+        <div class="file-card-preview ft-archive" style="width:40px;height:40px;border-radius:8px;font-size:22px;">${folder.icon||'📁'}</div>
+        <div class="file-card-info">
+          <div class="file-card-name">${folder.name}</div>
+          <div style="font-size:11px;color:var(--text3);">${fileCount} 个文件${subFolderCount ? `，${subFolderCount} 个子文件夹` : ''}</div>
+        </div>
+        <span class="file-card-size">文件夹</span>
+        <span class="file-card-date">${formatDate(folder.created)}</span>
+        <button class="topbar-btn" style="flex-shrink:0;" onclick="showContextMenuBtn(event,'${folder.id}','folder')"><i class="fa fa-ellipsis"></i></button>
+      </div>`;
+  }
+
+  return `
+    <div class="file-card folder-card ${isSelected ? 'selected' : ''}"
+         onclick="handleFolderClick(event,'${folder.id}')"
+         oncontextmenu="showContextMenu(event,'${folder.id}','folder')"
+         data-id="${folder.id}">
+      <div class="file-select-check" onclick="toggleSelect(event,'${folder.id}')">
+        ${isSelected ? '<i class="fa fa-check" style="font-size:10px;"></i>' : ''}
+      </div>
+      <div class="file-card-preview" style="font-size:40px;background:var(--warning-bg);">
+        ${folder.icon||'📁'}
+        ${folder.encrypted ? '<div class="lock-badge">🔒 加密</div>' : ''}
+      </div>
+      <div class="file-card-info">
+        <div class="file-card-name" title="${folder.name}">${folder.name}</div>
+        <div class="file-card-meta">${fileCount} 个文件${subFolderCount ? `，${subFolderCount} 子文件夹` : ''}</div>
+        ${folder.tags?.length ? `<div class="file-card-tags">${folder.tags.slice(0,2).map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// ============= CLICK HANDLERS =============
+function handleFileClick(e, id) {
+  if (e.target.closest('.file-select-check') || e.target.closest('.file-fav') || e.target.closest('.topbar-btn')) return;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) {
+    toggleSelect(e, id);
+  } else if (state.selectedFiles.size > 0) {
+    toggleSelect(e, id);
+  } else {
+    showDetailPanel(id, 'file');
+  }
+}
+
+function handleFolderClick(e, id) {
+  if (e.target.closest('.file-select-check') || e.target.closest('.topbar-btn')) return;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) {
+    toggleSelect(e, id);
+    return;
+  }
+  const folder = data.folders.find(f => f.id === id);
+  if (!folder) return;
+  if (folder.encrypted) {
+    state.pendingFolderPassword = id;
+    document.getElementById('folder-pw-modal').classList.add('open');
+    return;
+  }
+  navigateDrive(id);
+}
+
+function openFile(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  if (file.isLink) { window.open(file.url, '_blank'); return; }
+  previewFile(id);
+}
+
+function toggleSelect(e, id) {
+  e.stopPropagation();
+  if (state.selectedFiles.has(id)) state.selectedFiles.delete(id);
+  else state.selectedFiles.add(id);
+  updateSelectionBar();
+  // Re-render card selection state
+  document.querySelectorAll(`[data-id="${id}"]`).forEach(el => {
+    el.classList.toggle('selected', state.selectedFiles.has(id));
+    const check = el.querySelector('.file-select-check');
+    if (check) check.innerHTML = state.selectedFiles.has(id) ? '<i class="fa fa-check" style="font-size:10px;"></i>' : '';
+  });
+}
+
+function clearSelection() {
+  state.selectedFiles.clear();
+  updateSelectionBar();
+  document.querySelectorAll('.file-card.selected').forEach(el => {
+    el.classList.remove('selected');
+    const check = el.querySelector('.file-select-check');
+    if (check) check.innerHTML = '';
+  });
+}
+
+function updateSelectionBar() {
+  const bar = document.getElementById('selection-bar');
+  const count = state.selectedFiles.size;
+  bar.classList.toggle('visible', count > 0);
+  document.getElementById('sel-count').textContent = `已选 ${count} 个`;
+}
+
+// ============= CONTEXT MENU =============
+function showContextMenu(e, id, type) {
+  e.preventDefault();
+  e.stopPropagation();
+  state.contextTarget = { id, type };
+  const menu = document.getElementById('context-menu');
+  menu.innerHTML = buildContextMenuItems(type, id);
+  menu.classList.add('open');
+  const x = Math.min(e.clientX, window.innerWidth - 220);
+  const y = Math.min(e.clientY, window.innerHeight - 300);
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+}
+
+function showContextMenuBtn(e, id, type) {
+  e.stopPropagation();
+  showContextMenu(e, id, type);
+}
+
+function buildContextMenuItems(type, id) {
+  const file = type === 'file' ? data.files.find(f => f.id === id) : null;
+  const folder = type === 'folder' ? data.folders.find(f => f.id === id) : null;
+  const isFav = file?.fav;
+  const items = [];
+  if (type === 'file') {
+    if (!file?.isLink) items.push(`<div class="ctx-item" onclick="previewFile('${id}')"><i class="fa fa-eye"></i> 预览</div>`);
+    else items.push(`<div class="ctx-item" onclick="window.open('${file?.url}','_blank')"><i class="fa fa-external-link-alt"></i> 打开链接</div>`);
+    items.push(`<div class="ctx-item" onclick="downloadFile('${id}')"><i class="fa fa-download"></i> 下载</div>`);
+    items.push(`<div class="ctx-item" onclick="copyDownloadLink('${id}')"><i class="fa fa-copy"></i> 复制下载链接</div>`);
+    items.push(`<div class="ctx-item" onclick="showQRCode('${id}')"><i class="fa fa-qrcode"></i> 显示二维码</div>`);
+    items.push('<div class="ctx-sep"></div>');
+    items.push(`<div class="ctx-item" onclick="toggleFavById('${id}')"><i class="fa ${isFav ? 'fa-star-half-stroke' : 'fa-star'}"></i> ${isFav ? '取消收藏' : '收藏'}</div>`);
+    items.push(`<div class="ctx-item" onclick="openTagsModal('${id}')"><i class="fa fa-tag"></i> 编辑标签</div>`);
+    items.push(`<div class="ctx-item" onclick="showDetailPanel('${id}','file')"><i class="fa fa-circle-info"></i> 详细信息</div>`);
+    items.push('<div class="ctx-sep"></div>');
+    items.push(`<div class="ctx-item" onclick="showRenameModal('${id}','file')"><i class="fa fa-pen"></i> 重命名</div>`);
+    items.push(`<div class="ctx-item" onclick="showMoveModal(['${id}'])"><i class="fa fa-folder-open"></i> 移动到</div>`);
+    items.push(`<div class="ctx-item" onclick="copyFile('${id}')"><i class="fa fa-copy"></i> 复制</div>`);
+    items.push(`<div class="ctx-item" onclick="showEncryptModal('${id}')"><i class="fa fa-lock"></i> 下载加密</div>`);
+    items.push('<div class="ctx-sep"></div>');
+    items.push(`<div class="ctx-item danger" onclick="deleteItems(['${id}'])"><i class="fa fa-trash"></i> 删除</div>`);
+  } else {
+    items.push(`<div class="ctx-item" onclick="navigateDrive('${id}')"><i class="fa fa-folder-open"></i> 打开</div>`);
+    items.push(`<div class="ctx-item" onclick="showDetailPanel('${id}','folder')"><i class="fa fa-circle-info"></i> 详细信息</div>`);
+    items.push('<div class="ctx-sep"></div>');
+    items.push(`<div class="ctx-item" onclick="showRenameModal('${id}','folder')"><i class="fa fa-pen"></i> 重命名</div>`);
+    items.push(`<div class="ctx-item" onclick="showMoveModal(['${id}'])"><i class="fa fa-folder-open"></i> 移动到</div>`);
+    items.push(`<div class="ctx-item" onclick="openTagsModal('${id}','folder')"><i class="fa fa-tag"></i> 编辑标签</div>`);
+    if (folder?.encrypted) {
+      items.push(`<div class="ctx-item" onclick="removeEncrypt('${id}')"><i class="fa fa-lock-open"></i> 解除加密</div>`);
+    } else {
+      items.push(`<div class="ctx-item" onclick="encryptFolder('${id}')"><i class="fa fa-lock"></i> 文件夹加密</div>`);
+    }
+    items.push('<div class="ctx-sep"></div>');
+    items.push(`<div class="ctx-item danger" onclick="deleteItems(['${id}'],'folder')"><i class="fa fa-trash"></i> 删除</div>`);
+  }
+  return items.join('');
+}
+
+document.addEventListener('click', () => {
+  document.getElementById('context-menu')?.classList.remove('open');
+  hideMobileActionBar();
+});
+
+function contextAction(action) {
+  const target = state.contextTarget;
+  if (!target) return;
+  const { id, type } = target;
+  if (action === 'download') downloadFile(id);
+  else if (action === 'move') showMoveModal([id]);
+  else if (action === 'copy-link') copyDownloadLink(id);
+  else if (action === 'qr') showQRCode(id);
+  else if (action === 'rename') showRenameModal(id, type);
+  else if (action === 'tags') openTagsModal(id);
+  else if (action === 'encrypt') showEncryptModal(id);
+  else if (action === 'info') showDetailPanel(id, type);
+  else if (action === 'delete') deleteItems([id], type);
+  hideMobileActionBar();
+}
+
+function hideMobileActionBar() {
+  document.getElementById('mobile-action-bar').classList.remove('visible');
+}
+
+// Long press for mobile
+let longPressTimer = null;
+document.addEventListener('touchstart', e => {
+  const card = e.target.closest('.file-card');
+  if (!card) return;
+  longPressTimer = setTimeout(() => {
+    const id = card.dataset.id;
+    const type = card.classList.contains('folder-card') ? 'folder' : 'file';
+    state.contextTarget = { id, type };
+    document.getElementById('mobile-action-bar').classList.add('visible');
+  }, 600);
+}, { passive: true });
+document.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: true });
+document.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: true });
+
+// ============= DETAIL PANEL =============
+function showDetailPanel(id, type) {
+  const panel = document.getElementById('detail-panel');
+  const nameEl = document.getElementById('detail-name');
+  const previewEl = document.getElementById('detail-preview');
+  const infoEl = document.getElementById('detail-info');
+
+  state.contextTarget = { id, type };
+
+  if (type === 'file') {
+    const file = data.files.find(f => f.id === id);
+    if (!file) return;
+    nameEl.textContent = file.name;
+    if (file.type === 'img' && file.url) {
+      previewEl.innerHTML = `<img src="${file.url}" alt="${file.name}">`;
+    } else {
+      previewEl.innerHTML = `<span style="font-size:64px;">${getFileEmoji(file.type, file.ext)}</span>`;
+    }
+    infoEl.innerHTML = `
+      <div class="detail-row"><label>类型</label><span>.${file.ext?.toUpperCase() || '—'}</span></div>
+      <div class="detail-row"><label>大小</label><span>${file.size ? formatSize(file.size) : '—'}</span></div>
+      <div class="detail-row"><label>上传日期</label><span>${formatDate(file.created)}</span></div>
+      <div class="detail-row"><label>分类</label><span>${file.category || '未分类'}</span></div>
+      <div class="detail-row"><label>标签</label><span>${file.tags?.join(', ') || '无'}</span></div>
+      <div class="detail-row"><label>收藏</label><span>${file.fav ? '⭐ 是' : '否'}</span></div>
+      ${file.isLink ? `<div class="detail-row"><label>链接</label><span style="word-break:break-all;font-size:11px;">${file.url}</span></div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">
+        <button class="btn btn-primary btn-sm" onclick="previewFile('${id}')"><i class="fa fa-eye"></i> 预览文件</button>
+        <button class="btn btn-sm" onclick="downloadFile('${id}')"><i class="fa fa-download"></i> 下载</button>
+        <button class="btn btn-sm" onclick="copyDownloadLink('${id}')"><i class="fa fa-copy"></i> 复制链接</button>
+        <button class="btn btn-sm" onclick="showRenameModal('${id}','file')"><i class="fa fa-pen"></i> 重命名</button>
+        <button class="btn btn-sm" onclick="openTagsModal('${id}')"><i class="fa fa-tag"></i> 编辑标签</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteItems(['${id}'])"><i class="fa fa-trash"></i> 删除</button>
+      </div>`;
+  } else {
+    const folder = data.folders.find(f => f.id === id);
+    if (!folder) return;
+    const fileCount = data.files.filter(f => f.folder === id && !f.deleted).length;
+    const subFolderCount = data.folders.filter(f => f.parent === id).length;
+    const imgCount = data.files.filter(f => f.folder === id && f.type === 'img').length;
+    const docCount = data.files.filter(f => f.folder === id && (f.type === 'doc' || f.type === 'pdf')).length;
+    const vidCount = data.files.filter(f => f.folder === id && f.type === 'video').length;
+    nameEl.textContent = folder.name;
+    previewEl.innerHTML = `<span style="font-size:64px;">${folder.icon||'📁'}</span>`;
+    infoEl.innerHTML = `
+      <div class="detail-row"><label>创建日期</label><span>${formatDate(folder.created)}</span></div>
+      <div class="detail-row"><label>文件数量</label><span>${fileCount} 个</span></div>
+      <div class="detail-row"><label>子文件夹</label><span>${subFolderCount} 个</span></div>
+      <div class="detail-row"><label>图片</label><span>${imgCount} 个</span></div>
+      <div class="detail-row"><label>文档</label><span>${docCount} 个</span></div>
+      <div class="detail-row"><label>视频</label><span>${vidCount} 个</span></div>
+      <div class="detail-row"><label>标签</label><span>${folder.tags?.join(', ') || '无'}</span></div>
+      <div class="detail-row"><label>加密</label><span>${folder.encrypted ? '🔒 已加密' : '否'}</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">
+        <button class="btn btn-primary btn-sm" onclick="navigateDrive('${id}')"><i class="fa fa-folder-open"></i> 打开文件夹</button>
+        <button class="btn btn-sm" onclick="showRenameModal('${id}','folder')"><i class="fa fa-pen"></i> 重命名</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteItems(['${id}'],'folder')"><i class="fa fa-trash"></i> 删除</button>
+      </div>`;
+  }
+  panel.classList.add('open');
+  // Adjust main content margin on desktop
+  if (!isMobile()) {
+    document.getElementById('main').style.marginRight = '280px';
+  }
+}
+
+function closeDetailPanel() {
+  document.getElementById('detail-panel').classList.remove('open');
+  document.getElementById('main').style.marginRight = '';
+}
+
+// ============= MODALS =============
+function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+function showUploadModal() {
+  document.getElementById('upload-list').innerHTML = '';
+  state.uploadTags = [];
+  renderTagChips('upload');
+  updateFolderDropdown();
+  openModal('upload-modal');
+}
+
+function showNewFolderModal() {
+  state.folderTags = [];
+  renderTagChips('folder');
+  state.selectedFolderIcon = '📁';
+  document.getElementById('folder-name-input').value = '';
+  document.getElementById('folder-encrypt-toggle').checked = false;
+  document.getElementById('folder-encrypt-fields').style.display = 'none';
+  openModal('folder-modal');
+}
+
+function showRenameModal(id, type) {
+  state.contextTarget = { id, type };
+  const item = type === 'file' ? data.files.find(f => f.id === id) : data.folders.find(f => f.id === id);
+  if (!item) return;
+  document.getElementById('rename-input').value = item.name;
+  openModal('rename-modal');
+  setTimeout(() => document.getElementById('rename-input').focus(), 100);
+}
+
+function showMoveModal(ids) {
+  state.moveTarget = ids;
+  const tree = document.getElementById('folder-tree');
+  tree.innerHTML = renderFolderTree(null, 0);
+  openModal('move-modal');
+}
+
+function renderFolderTree(parent, depth) {
+  const folders = data.folders.filter(f => f.parent === parent);
+  if (!folders.length && depth === 0) return '<p style="color:var(--text3);font-size:13px;">暂无文件夹</p>';
+  let html = depth === 0 ? `<div class="ctx-item" onclick="selectMoveFolder(null)" style="font-weight:600;"><i class="fa fa-home"></i> 根目录</div>` : '';
+  folders.forEach(f => {
+    html += `<div class="ctx-item" style="padding-left:${16 + depth*16}px;" onclick="selectMoveFolder('${f.id}')">
+      ${f.icon||'📁'} ${f.name}
+    </div>`;
+    html += renderFolderTree(f.id, depth + 1);
+  });
+  return html;
+}
+
+let selectedMoveFolder = null;
+function selectMoveFolder(id) {
+  selectedMoveFolder = id;
+  document.querySelectorAll('#folder-tree .ctx-item').forEach(el => el.style.background = '');
+  event.currentTarget.style.background = 'var(--accent-bg)';
+}
+
+function confirmMove() {
+  if (selectedMoveFolder === undefined && selectedMoveFolder === null && !confirm('移动到根目录?')) return;
+  const targetFolder = selectedMoveFolder;
+  state.moveTarget?.forEach(id => {
+    const file = data.files.find(f => f.id === id);
+    const folder = data.folders.find(f => f.id === id);
+    if (file) file.folder = targetFolder;
+    if (folder) folder.parent = targetFolder;
+  });
+  closeModal('move-modal');
+  saveToStorage();
+  showToast('success', '已移动', '文件已移动到目标文件夹');
+  renderPage();
+  addActivity('move', `移动了 ${state.moveTarget?.length || 1} 个项目`);
+}
+
+function showQRCode(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  state.contextTarget = { id, type: 'file' };
+  const url = file.url || `https://github.com/${state.githubConfig.repo}/raw/${state.githubConfig.branch}/${file.name}`;
+  state.currentQRUrl = url;
+  document.getElementById('qr-url-text').textContent = url;
+  const container = document.getElementById('qr-canvas');
+  container.innerHTML = '';
+  try {
+    new QRCode(container, { text: url, width: 200, height: 200, colorDark: '#1a1a18', colorLight: '#ffffff' });
+  } catch(e) {
+    container.innerHTML = `<p style="color:var(--text2);font-size:12px;">QR码生成失败</p>`;
+  }
+  openModal('qr-modal');
+}
+
+function copyQRUrl() {
+  navigator.clipboard.writeText(state.currentQRUrl).then(() => showToast('success', '已复制', '链接已复制到剪贴板'));
+}
+
+function showImportModal() {
+  state.importTags = [];
+  renderTagChips('import');
+  document.getElementById('import-url').value = '';
+  document.getElementById('import-name').value = '';
+  document.getElementById('import-desc').value = '';
+  document.getElementById('import-bulk').value = '';
+  openModal('import-modal');
+}
+
+function showNewNoteModal() { openModal('new-note-modal'); }
+
+function showEncryptModal(id) {
+  state.contextTarget = { id, type: 'file' };
+  document.getElementById('encrypt-password').value = '';
+  document.getElementById('encrypt-confirm').value = '';
+  openModal('encrypt-modal');
+}
+
+function openTagsModal(id, type = 'file') {
+  state.currentEditTagsFileId = id;
+  state.contextTarget = { id, type };
+  const item = type === 'file' ? data.files.find(f => f.id === id) : data.folders.find(f => f.id === id);
+  if (!item) return;
+  state.editTags = [...(item.tags || [])];
+  renderTagChips('edit');
+  if (type === 'file') {
+    document.getElementById('edit-category').value = item.category || '';
+  }
+  openModal('tags-modal');
+}
+
+function showIPInfo() {
+  showToast('info', '位置信息', '当前IP: 127.0.0.1 — 北京市 (示例)');
+}
+
+function showSettings() { navigate('settings'); }
+
+// ============= ACTIONS =============
+function confirmUpload() {
+  const files = document.getElementById('file-input').files;
+  const folder = document.getElementById('upload-folder').value || null;
+  const category = document.getElementById('upload-category').value;
+  if (!files.length) { showToast('warning', '无文件', '请先选择文件'); return; }
+  Array.from(files).forEach(file => {
+    const ext = file.name.split('.').pop().toLowerCase();
+    const type = detectType(ext);
+    const newFile = {
+      id: 'fi' + Date.now() + Math.random().toString(36).slice(2),
+      name: file.name, size: file.size, type, ext,
+      folder: folder || state.currentFolder || null,
+      tags: [...state.uploadTags], category,
+      fav: false, created: Date.now(), url: '', encrypted: false, isLink: false
+    };
+    if (type === 'img') {
+      const reader = new FileReader();
+      reader.onload = e => { newFile.url = e.target.result; saveToStorage(); };
+      reader.readAsDataURL(file);
+    }
+    data.files.push(newFile);
+  });
+  addActivity('upload', `上传了 ${files.length} 个文件`);
+  saveToStorage();
+  updateStorageUI();
+  closeModal('upload-modal');
+  showToast('success', '上传成功', `已上传 ${files.length} 个文件`);
+  if (state.currentPage === 'drive') renderPage();
+}
+
+function confirmNewFolder() {
+  const name = document.getElementById('folder-name-input').value.trim();
+  if (!name) { showToast('warning', '请输入名称', '文件夹名称不能为空'); return; }
+  const encrypted = document.getElementById('folder-encrypt-toggle').checked;
+  const password = document.getElementById('folder-password')?.value || '';
+  if (encrypted && password.length < 4) { showToast('warning', '密码太短', '请输入至少4位密码'); return; }
+  const folder = {
+    id: 'f' + Date.now(),
+    name, icon: state.selectedFolderIcon,
+    parent: state.currentFolder || null,
+    tags: [...state.folderTags],
+    encrypted, password: encrypted ? password : '',
+    created: Date.now()
+  };
+  data.folders.push(folder);
+  saveToStorage();
+  closeModal('folder-modal');
+  showToast('success', '创建成功', `文件夹「${name}」已创建`);
+  if (state.currentPage === 'drive' || state.currentPage === 'home') renderPage();
+}
+
+function confirmRename() {
+  const newName = document.getElementById('rename-input').value.trim();
+  if (!newName) { showToast('warning', '请输入名称'); return; }
+  const { id, type } = state.contextTarget;
+  if (type === 'file') {
+    const file = data.files.find(f => f.id === id);
+    if (file) { file.name = newName; const ext = newName.split('.').pop().toLowerCase(); file.ext = ext; file.type = detectType(ext); }
+  } else {
+    const folder = data.folders.find(f => f.id === id);
+    if (folder) folder.name = newName;
+  }
+  saveToStorage();
+  closeModal('rename-modal');
+  showToast('success', '已重命名');
+  renderPage();
+}
+
+function confirmEncrypt() {
+  const pw = document.getElementById('encrypt-password').value;
+  const pw2 = document.getElementById('encrypt-confirm').value;
+  if (pw.length < 6) { showToast('warning', '密码太短', '至少需要6位'); return; }
+  if (pw !== pw2) { showToast('error', '密码不一致'); return; }
+  const { id } = state.contextTarget;
+  const file = data.files.find(f => f.id === id);
+  if (file) { file.encrypted = true; file.encryptPassword = pw; }
+  saveToStorage();
+  closeModal('encrypt-modal');
+  showToast('success', '加密成功', '文件已设置下载密码');
+  renderPage();
+}
+
+function confirmEditTags() {
+  const { id, type } = state.contextTarget;
+  const category = document.getElementById('edit-category').value;
+  if (type === 'file') {
+    const file = data.files.find(f => f.id === id);
+    if (file) { file.tags = [...state.editTags]; file.category = category; }
+  } else {
+    const folder = data.folders.find(f => f.id === id);
+    if (folder) { folder.tags = [...state.editTags]; }
+  }
+  saveToStorage();
+  closeModal('tags-modal');
+  showToast('success', '标签已更新');
+  renderPage();
+}
+
+function confirmImport() {
+  const url = document.getElementById('import-url').value.trim();
+  const name = document.getElementById('import-name').value.trim() || url.split('/').pop() || '导入文件';
+  const desc = document.getElementById('import-desc').value.trim();
+  const bulk = document.getElementById('import-bulk').value.trim();
+  const toImport = [];
+  if (url) toImport.push({ url, name, desc });
+  if (bulk) bulk.split('\n').filter(u => u.trim()).forEach(u => toImport.push({ url: u.trim(), name: u.trim().split('/').pop() || u.trim(), desc: '' }));
+  if (!toImport.length) { showToast('warning', '请输入链接'); return; }
+  toImport.forEach(item => {
+    const ext = item.name.split('.').pop().toLowerCase();
+    data.files.push({
+      id: 'li' + Date.now() + Math.random().toString(36).slice(2),
+      name: item.name, size: 0, type: detectType(ext), ext,
+      folder: state.currentFolder || null,
+      tags: [...state.importTags], category: '',
+      fav: false, created: Date.now(),
+      url: item.url, encrypted: false, isLink: true, desc: item.desc
+    });
+  });
+  saveToStorage();
+  closeModal('import-modal');
+  showToast('success', '导入成功', `已导入 ${toImport.length} 个链接`);
+  renderPage();
+}
+
+function confirmNewNote() {
+  const name = document.getElementById('new-note-name').value.trim();
+  const content = document.getElementById('new-note-content').value.trim();
+  if (!name) { showToast('warning', '请输入文件名'); return; }
+  const ext = name.split('.').pop().toLowerCase();
+  const type = detectType(ext);
+  const file = {
+    id: 'fi' + Date.now(), name, size: content.length, type, ext,
+    folder: state.currentFolder || null, tags: [], category: '',
+    fav: false, created: Date.now(), url: '', encrypted: false, isLink: false,
+    textContent: content
+  };
+  data.files.push(file);
+  saveToStorage();
+  closeModal('new-note-modal');
+  showToast('success', '文件已创建');
+  // Open editor
+  state.editingNoteId = file.id;
+  state.editingNoteName = name;
+  openNoteEditor({ id: file.id, title: name, content });
+  renderPage();
+}
+
+function confirmFolderPassword() {
+  const pw = document.getElementById('folder-pw-input').value;
+  const folder = data.folders.find(f => f.id === state.pendingFolderPassword);
+  if (!folder) return;
+  if (pw === folder.password) {
+    closeModal('folder-pw-modal');
+    navigateDrive(state.pendingFolderPassword);
+    state.pendingFolderPassword = null;
+  } else {
+    showToast('error', '密码错误', '请重新输入');
+    document.getElementById('folder-pw-input').value = '';
+  }
+}
+
+// ============= DOWNLOAD / COPY LINK =============
+function downloadFile(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  if (file.url) {
+    const a = document.createElement('a');
+    a.href = file.url; a.download = file.name;
+    a.click();
+  } else {
+    showToast('info', '下载模拟', `在真实环境中将从 GitHub 下载: ${file.name}`);
+  }
+}
+
+function copyDownloadLink(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  const url = file.url || `https://github.com/${state.githubConfig.repo}/raw/${state.githubConfig.branch}/${file.name}`;
+  navigator.clipboard.writeText(url).then(() => showToast('success', '已复制', '下载链接已复制到剪贴板'));
+}
+
+function exportLinks() {
+  const links = data.files.filter(f => f.isLink && !f.deleted).map(f => `${f.name}\t${f.url}`).join('\n');
+  const blob = new Blob([links], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'links.txt'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('success', '导出成功');
+}
+
+// ============= PREVIEW =============
+function previewFile(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  state.contextTarget = { id, type: 'file' };
+  const container = document.getElementById('preview-container');
+  document.getElementById('preview-filename').textContent = file.name;
+  document.getElementById('preview-icon').textContent = getFileEmoji(file.type, file.ext);
+  container.innerHTML = '';
+
+  if (file.isLink) {
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text2);">
+      <p style="font-size:14px;margin-bottom:12px;">🔗 链接文件</p>
+      <p style="font-size:12px;color:var(--text3);word-break:break-all;">${file.url}</p>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="window.open('${file.url}','_blank')"><i class="fa fa-external-link-alt"></i> 在新标签页打开</button>
+    </div>`;
+  } else if (file.type === 'img' && file.url) {
+    container.innerHTML = `<img src="${file.url}" alt="${file.name}" style="max-width:100%;max-height:70vh;object-fit:contain;">`;
+  } else if (file.type === 'audio' && file.url) {
+    container.innerHTML = `<audio controls src="${file.url}" style="width:100%;"></audio>`;
+  } else if (file.type === 'video' && file.url) {
+    container.innerHTML = `<video controls src="${file.url}" style="max-width:100%;max-height:70vh;"></video>`;
+  } else if (file.textContent !== undefined) {
+    const ext = file.ext;
+    if (ext === 'md') {
+      container.innerHTML = `<div class="preview-area" style="padding:20px;width:100%;text-align:left;">${typeof marked !== 'undefined' ? marked.parse(file.textContent||'') : file.textContent}</div>`;
+    } else {
+      container.innerHTML = `<pre style="width:100%;padding:20px;font-family:var(--mono);font-size:13px;text-align:left;white-space:pre-wrap;overflow:auto;max-height:70vh;">${escHtml(file.textContent||'（空文件）')}</pre>`;
+    }
+  } else if (file.url && file.ext === 'pdf') {
+    container.innerHTML = `<iframe src="${file.url}" style="width:100%;height:70vh;border:none;"></iframe>`;
+  } else {
+    container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text3);">
+      <div style="font-size:64px;">${getFileEmoji(file.type, file.ext)}</div>
+      <p style="margin-top:12px;font-size:14px;">暂不支持在线预览此文件格式</p>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="downloadFile('${id}')"><i class="fa fa-download"></i> 下载文件</button>
+    </div>`;
+  }
+  openModal('preview-modal');
+}
+
+// ============= DELETE =============
+function deleteItems(ids, type = 'file') {
+  const now = Date.now();
+  ids.forEach(id => {
+    if (type === 'folder' || data.folders.find(f => f.id === id)) {
+      const folder = data.folders.find(f => f.id === id);
+      if (folder) {
+        data.trash.push({ ...folder, isFolder: true, deletedAt: now, permanentAt: now + 30*86400000 });
+        data.folders = data.folders.filter(f => f.id !== id);
+      }
+    } else {
+      const file = data.files.find(f => f.id === id);
+      if (file) {
+        data.trash.push({ ...file, deletedAt: now, permanentAt: now + 30*86400000 });
+        data.files = data.files.filter(f => f.id !== id);
+      }
+    }
+  });
+  clearSelection();
+  addActivity('delete', `删除了 ${ids.length} 个项目`);
+  saveToStorage();
+  updateTrashBadge();
+  showToast('success', '已删除', `${ids.length} 个项目已移入回收站`, 3000, () => undoDelete(ids));
+  closeDetailPanel();
+  renderPage();
+}
+
+function undoDelete(ids) {
+  const restored = [];
+  data.trash = data.trash.filter(item => {
+    if (ids.includes(item.id)) {
+      restored.push(item);
+      return false;
+    }
+    return true;
+  });
+  restored.forEach(item => {
+    if (item.isFolder) data.folders.push(item);
+    else data.files.push(item);
+  });
+  saveToStorage();
+  updateTrashBadge();
+  showToast('success', '已恢复', `${restored.length} 个项目已恢复`);
+  renderPage();
+}
+
+function bulkDelete() {
+  if (!state.selectedFiles.size) return;
+  const ids = [...state.selectedFiles];
+  if (confirm(`确认删除 ${ids.length} 个项目?`)) deleteItems(ids);
+}
+function bulkDownload() {
+  [...state.selectedFiles].forEach(id => downloadFile(id));
+  showToast('info', '批量下载', `正在下载 ${state.selectedFiles.size} 个文件`);
+}
+function bulkMove() { showMoveModal([...state.selectedFiles]); }
+
+// ============= TRASH =============
+function renderTrash() {
+  const items = data.trash;
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div><h1 class="page-title">🗑️ 最近删除</h1><p class="page-subtitle">文件将在 30 天后自动永久删除</p></div>
+        <div style="display:flex;gap:8px;">
+          ${items.length ? `
+          <button class="btn btn-danger" onclick="emptyTrash()"><i class="fa fa-fire"></i> 清空回收站</button>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="view-toggles" style="margin-bottom:16px;">
+      <button class="view-btn ${state.view==='grid'?'active':''}" onclick="setView('grid')"><i class="fa fa-grip"></i></button>
+      <button class="view-btn ${state.view==='list'?'active':''}" onclick="setView('list')"><i class="fa fa-list"></i></button>
+    </div>
+    <div class="file-grid ${state.view==='list'?'list-view':''}">
+      ${items.map(item => renderTrashCard(item)).join('')}
+      ${!items.length ? '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">🌿</div><h3>回收站为空</h3><p>删除的文件会在这里显示，30 天后自动清除</p></div>' : ''}
+    </div>
+  `;
+}
+
+function renderTrashCard(item) {
+  const daysLeft = Math.max(0, Math.ceil((item.permanentAt - Date.now()) / 86400000));
+  const emoji = item.isFolder ? (item.icon || '📁') : getFileEmoji(item.type, item.ext);
+  return `
+    <div class="file-card" style="opacity:0.8;">
+      <div class="deleted-overlay"></div>
+      <div class="deleted-badge">${daysLeft}天</div>
+      <div class="file-card-preview ${item.isFolder ? '' : getFileTypeClass(item.type)}" style="${item.isFolder?'background:var(--warning-bg);':''}">
+        ${item.url && item.type === 'img' ? `<img src="${item.url}" alt="${item.name}">` : emoji}
+      </div>
+      <div class="file-card-info">
+        <div class="file-card-name" title="${item.name}">${item.name}</div>
+        <div class="file-card-meta" style="font-size:10px;">删除于 ${formatDate(item.deletedAt)}</div>
+      </div>
+      <div style="display:flex;gap:6px;padding:0 12px 10px;">
+        <button class="btn btn-sm" style="flex:1;" onclick="restoreTrashItem('${item.id}')">↩️ 恢复</button>
+        <button class="btn btn-sm btn-danger" onclick="permanentDelete('${item.id}')"><i class="fa fa-trash"></i></button>
+      </div>
+    </div>`;
+}
+
+function restoreTrashItem(id) {
+  const idx = data.trash.findIndex(i => i.id === id);
+  if (idx === -1) return;
+  const item = data.trash.splice(idx, 1)[0];
+  // Check if original folder exists
+  if (item.isFolder) {
+    item.deleted = false;
+    data.folders.push(item);
+  } else {
+    item.deleted = false;
+    // Verify folder still exists
+    if (item.folder && !data.folders.find(f => f.id === item.folder)) {
+      item.folder = null; // Move to uncategorized
+    }
+    data.files.push(item);
+  }
+  saveToStorage();
+  updateTrashBadge();
+  showToast('success', '已恢复', '文件已恢复到原始位置');
+  renderPage();
+}
+
+function permanentDelete(id) {
+  if (!confirm('永久删除此文件？此操作无法撤销！')) return;
+  data.trash = data.trash.filter(i => i.id !== id);
+  saveToStorage();
+  updateTrashBadge();
+  showToast('success', '已永久删除');
+  renderPage();
+}
+
+function emptyTrash() {
+  if (!confirm(`确认清空回收站？共 ${data.trash.length} 个项目将被永久删除！`)) return;
+  data.trash = [];
+  saveToStorage();
+  updateTrashBadge();
+  showToast('success', '回收站已清空');
+  renderPage();
+}
+
+function updateTrashBadge() {
+  const badge = document.getElementById('trash-badge');
+  if (data.trash.length) {
+    badge.style.display = '';
+    badge.textContent = data.trash.length;
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+// ============= NOTES =============
+function renderNotes() {
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div><h1 class="page-title">📝 备忘录</h1><p class="page-subtitle">快速记录想法、待办和笔记</p></div>
+        <button class="btn btn-primary" onclick="openNoteEditor(null)"><i class="fa fa-plus"></i> 新建备忘录</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
+      ${data.notes.map(n => renderNoteCard(n)).join('')}
+      ${!data.notes.length ? '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">📝</div><h3>暂无备忘录</h3><p>点击新建备忘录开始记录</p></div>' : ''}
+    </div>
+  `;
+}
+
+function renderNoteCard(note) {
+  const plain = note.content.replace(/<[^>]+>/g, '').substring(0, 120);
+  return `
+    <div class="memo-card" onclick="openNoteEditor(${JSON.stringify(note).replace(/"/g,'&quot;')})" oncontextmenu="showNoteContextMenu(event,'${note.id}')">
+      <div class="memo-title">${note.title || '无标题'}</div>
+      <div class="memo-preview">${plain || '（空内容）'}</div>
+      <div class="memo-footer">
+        <span>${formatRelTime(note.updated || note.created)}</span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-sm" onclick="event.stopPropagation();exportNoteById('${note.id}','md')"><i class="fa fa-file-code"></i></button>
+          <button class="btn btn-sm" onclick="event.stopPropagation();deleteNote('${note.id}')"><i class="fa fa-trash"></i></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function showNoteContextMenu(e, id) {
+  e.preventDefault();
+  const menu = document.getElementById('context-menu');
+  menu.innerHTML = `
+    <div class="ctx-item" onclick="openNoteEditorById('${id}')"><i class="fa fa-pen"></i> 编辑</div>
+    <div class="ctx-item" onclick="exportNoteById('${id}','md')"><i class="fa fa-file-code"></i> 导出 Markdown</div>
+    <div class="ctx-item" onclick="exportNoteById('${id}','pdf')"><i class="fa fa-file-pdf"></i> 导出 PDF</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item danger" onclick="deleteNote('${id}')"><i class="fa fa-trash"></i> 删除</div>`;
+  menu.classList.add('open');
+  menu.style.left = Math.min(e.clientX, window.innerWidth-220)+'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight-200)+'px';
+}
+
+let noteEditorSafe = false;
+function openNoteEditor(note) {
+  noteEditorSafe = false;
+  if (note) {
+    state.editingNoteId = note.id;
+    document.getElementById('note-editor-title').textContent = '编辑备忘录';
+    document.getElementById('note-title-input').value = note.title || '';
+    document.getElementById('editor-content').innerHTML = note.content || '';
+  } else {
+    state.editingNoteId = 'new_' + Date.now();
+    document.getElementById('note-editor-title').textContent = '新建备忘录';
+    document.getElementById('note-title-input').value = '';
+    document.getElementById('editor-content').innerHTML = '';
+  }
+  switchNoteTab('edit');
+  openModal('note-editor-modal');
+}
+
+function openNoteEditorById(id) {
+  const note = data.notes.find(n => n.id === id);
+  if (note) openNoteEditor(note);
+}
+
+function closeNoteEditor() {
+  closeModal('note-editor-modal');
+  noteEditorSafe = false;
+}
+
+function saveNote() {
+  const title = document.getElementById('note-title-input').value.trim() || '无标题';
+  const content = document.getElementById('editor-content').innerHTML;
+  const id = state.editingNoteId;
+  const existing = data.notes.find(n => n.id === id);
+  if (existing) {
+    existing.title = title;
+    existing.content = content;
+    existing.updated = Date.now();
+  } else {
+    data.notes.push({ id: id || ('n'+Date.now()), title, content, created: Date.now(), updated: Date.now() });
+  }
+  saveToStorage();
+  addActivity('note', `保存了备忘录「${title}」`);
+  showToast('success', '已保存', '备忘录已保存');
+  noteEditorSafe = true;
+  closeNoteEditor();
+  if (state.currentPage === 'notes') renderPage();
+}
+
+function deleteNote(id) {
+  if (!confirm('删除此备忘录?')) return;
+  data.notes = data.notes.filter(n => n.id !== id);
+  saveToStorage();
+  showToast('success', '已删除');
+  renderPage();
+}
+
+function switchNoteTab(tab) {
+  state.noteTab = tab;
+  document.querySelectorAll('.note-tab').forEach((el, i) => el.classList.toggle('active', ['edit','preview','split'][i] === tab));
+  const editorContent = document.getElementById('editor-content');
+  const previewEl = document.getElementById('editor-preview');
+  if (tab === 'edit') {
+    editorContent.style.display = ''; previewEl.style.display = 'none';
+    editorContent.style.flex = '';
+  } else if (tab === 'preview') {
+    editorContent.style.display = 'none'; previewEl.style.display = '';
+    updatePreview();
+  } else {
+    editorContent.style.display = ''; previewEl.style.display = ''; editorContent.style.flex = '1';
+    updatePreview();
+  }
+}
+
+function onEditorInput() {
+  if (state.noteTab !== 'edit') updatePreview();
+}
+
+function updatePreview() {
+  const content = document.getElementById('editor-content').innerHTML;
+  const text = content.replace(/<[^>]+>/g, c => c); // keep tags for preview
+  try {
+    if (typeof marked !== 'undefined') {
+      document.getElementById('editor-preview').innerHTML = content;
+    } else {
+      document.getElementById('editor-preview').innerHTML = content;
+    }
+  } catch(e) {
+    document.getElementById('editor-preview').innerHTML = content;
+  }
+}
+
+function execCmd(cmd, val) {
+  document.getElementById('editor-content').focus();
+  document.execCommand(cmd, false, val || null);
+}
+
+function insertHeading(level) {
+  document.getElementById('editor-content').focus();
+  document.execCommand('formatBlock', false, `h${level}`);
+}
+
+function insertTable() {
+  document.getElementById('editor-content').focus();
+  const html = '<table><thead><tr><th>列1</th><th>列2</th><th>列3</th></tr></thead><tbody><tr><td></td><td></td><td></td></tr></tbody></table><p></p>';
+  document.execCommand('insertHTML', false, html);
+}
+
+function showColorPicker() {
+  const colors = ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6','#8b5cf6','#ec4899'];
+  const pick = colors[Math.floor(Math.random() * colors.length)];
+  execCmd('foreColor', pick);
+}
+
+function exportNote(format) {
+  const id = state.editingNoteId;
+  exportNoteById(id, format);
+}
+
+function exportNoteById(id, format) {
+  const note = data.notes.find(n => n.id === id);
+  const title = note?.title || 'note';
+  const htmlContent = note?.content || document.getElementById('editor-content').innerHTML;
+  if (format === 'md') {
+    const md = htmlToMd(htmlContent);
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = title+'.md'; a.click();
+    URL.revokeObjectURL(url);
+    showToast('success', '导出成功', 'Markdown 文件已下载');
+  } else {
+    const win = window.open('', '_blank');
+    win.document.write(`<html><head><title>${title}</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:0 20px;}</style></head><body>${htmlContent}</body></html>`);
+    win.document.close();
+    win.print();
+  }
+}
+
+function htmlToMd(html) {
+  return html
+    .replace(/<h1[^>]*>(.*?)<\/h1>/gi, '# $1\n')
+    .replace(/<h2[^>]*>(.*?)<\/h2>/gi, '## $1\n')
+    .replace(/<h3[^>]*>(.*?)<\/h3>/gi, '### $1\n')
+    .replace(/<strong[^>]*>(.*?)<\/strong>/gi, '**$1**')
+    .replace(/<em[^>]*>(.*?)<\/em>/gi, '_$1_')
+    .replace(/<u[^>]*>(.*?)<\/u>/gi, '$1')
+    .replace(/<mark[^>]*>(.*?)<\/mark>/gi, '==$1==')
+    .replace(/<li[^>]*>(.*?)<\/li>/gi, '- $1\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<p[^>]*>(.*?)<\/p>/gi, '$1\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .trim();
+}
+
+// ============= MARKDOWN EDITOR =============
+function renderMarkdown() {
+  const mdFiles = data.files.filter(f => (f.ext === 'md' || f.ext === 'txt') && !f.deleted);
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div><h1 class="page-title">📖 Markdown 文件</h1></div>
+        <button class="btn btn-primary" onclick="createMdFile()"><i class="fa fa-plus"></i> 新建 .md 文件</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
+      ${mdFiles.map(f => `
+        <div class="memo-card" onclick="editMdFile('${f.id}')">
+          <div class="memo-title"><span style="font-size:18px;">📝</span> ${f.name}</div>
+          <div class="memo-preview" style="font-family:var(--mono);font-size:11px;">${(f.textContent||'').substring(0,100)||'（空文件）'}</div>
+          <div class="memo-footer">
+            <span>${formatSize(f.size || 0)}</span>
+            <span>${formatRelTime(f.created)}</span>
+          </div>
+        </div>`).join('')}
+      ${!mdFiles.length ? '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">📖</div><h3>暂无 Markdown 文件</h3></div>' : ''}
+    </div>
+  `;
+}
+
+function createMdFile() {
+  document.getElementById('new-note-name').value = 'notes.md';
+  document.getElementById('new-note-content').value = '';
+  openModal('new-note-modal');
+}
+
+function editMdFile(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  state.editingNoteId = id;
+  document.getElementById('note-editor-title').textContent = `编辑 ${file.name}`;
+  document.getElementById('note-title-input').value = file.name;
+  document.getElementById('editor-content').innerHTML = file.textContent || '';
+  switchNoteTab('edit');
+  openModal('note-editor-modal');
+}
+
+// ============= TODOS =============
+function renderTodos() {
+  const todos = data.todos;
+  const done = todos.filter(t => t.done).length;
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div><h1 class="page-title">✅ 待办事项</h1><p class="page-subtitle">${done}/${todos.length} 已完成</p></div>
+        <button class="btn btn-primary" onclick="addTodo()"><i class="fa fa-plus"></i> 添加待办</button>
+      </div>
+    </div>
+    <div style="max-width:640px;">
+      ${todos.length ? `
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);overflow:hidden;">
+        ${todos.map(t => renderTodoItem(t)).join('')}
+      </div>` : ''}
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px;">
+        <input class="form-input" id="new-todo-input" placeholder="新待办事项…" onkeydown="if(event.key==='Enter')addTodo()" style="flex:1;">
+        <select class="form-select" id="new-todo-priority" style="width:auto;">
+          <option value="low">🟢 低</option>
+          <option value="medium" selected>🟡 中</option>
+          <option value="high">🔴 高</option>
+        </select>
+        <button class="btn btn-primary" onclick="addTodo()"><i class="fa fa-plus"></i></button>
+      </div>
+    </div>
+  `;
+}
+
+function renderTodoItem(todo) {
+  const priorityColor = { high: '#ef4444', medium: '#f59e0b', low: '#22c55e' };
+  const color = priorityColor[todo.priority] || '#94a3b8';
+  return `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);${todo.done ? 'opacity:0.6;' : ''}">
+      <input type="checkbox" ${todo.done ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent);" onchange="toggleTodo('${todo.id}',this.checked)">
+      <span style="flex:1;font-size:14px;${todo.done ? 'text-decoration:line-through;' : ''}">${todo.text}</span>
+      <span style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></span>
+      <span style="font-size:11px;color:var(--text3);">${formatDate(todo.created)}</span>
+      <button class="topbar-btn" onclick="deleteTodo('${todo.id}')"><i class="fa fa-times"></i></button>
+    </div>`;
+}
+
+function addTodo() {
+  const input = document.getElementById('new-todo-input');
+  const text = input?.value?.trim() || prompt('待办内容:');
+  if (!text) return;
+  const priority = document.getElementById('new-todo-priority')?.value || 'medium';
+  data.todos.push({ id: 't'+Date.now(), text, done: false, created: Date.now(), priority });
+  if (input) input.value = '';
+  saveToStorage();
+  renderPage();
+}
+
+function toggleTodo(id, done) {
+  const todo = data.todos.find(t => t.id === id);
+  if (todo) { todo.done = done; saveToStorage(); }
+}
+
+function deleteTodo(id) {
+  data.todos = data.todos.filter(t => t.id !== id);
+  saveToStorage();
+  renderPage();
+}
+
+// ============= SETTINGS =============
+function renderSettings() {
+  const colors = [
+    { color: 'blue', label: '🔵 蓝色', bg: '#2563eb' },
+    { color: 'purple', label: '🟣 紫色', bg: '#7c3aed' },
+    { color: 'green', label: '🟢 绿色', bg: '#16a34a' },
+    { color: 'orange', label: '🟠 橙色', bg: '#ea580c' },
+    { color: 'pink', label: '🩷 粉红', bg: '#db2777' },
+    { color: 'teal', label: '🩵 青色', bg: '#0d9488' },
+  ];
+  document.getElementById('content').innerHTML = `
+    <div class="page-header">
+      <h1 class="page-title">⚙️ 系统设置</h1>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-header">🎨 外观与主题</div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>深色模式</h4><p>选择显示模式</p></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm ${state.theme==='light'?'active':''}" onclick="setTheme('light')">☀️ 浅色</button>
+          <button class="btn btn-sm ${state.theme==='dark'?'active':''}" onclick="setTheme('dark')">🌙 深色</button>
+          <button class="btn btn-sm ${state.theme==='auto'?'active':''}" onclick="setTheme('auto')">💻 自动</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>主题颜色</h4><p>更改界面主色调</p></div>
+        <div class="color-palette">
+          ${colors.map(c => `<div class="color-dot ${state.colorTheme===c.color?'active':''}" style="background:${c.bg};" data-color="${c.color}" onclick="setColorTheme('${c.color}')" title="${c.label}"></div>`).join('')}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>默认视图</h4><p>文件列表显示方式</p></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm ${state.view==='grid'?'active':''}" onclick="setView('grid')">⊞ 网格</button>
+          <button class="btn btn-sm ${state.view==='list'?'active':''}" onclick="setView('list')">☰ 列表</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-header">🔑 GitHub 配置</div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <h4>Fine-grained Token</h4>
+          <p>${state.githubConfig.token ? '✅ 已配置' : '❌ 未配置'}</p>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="openModal('token-modal')">配置</button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>仓库</h4><p>${state.githubConfig.repo || '未设置'}</p></div>
+        <button class="btn btn-sm" onclick="openModal('token-modal')">修改</button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>分支</h4><p>${state.githubConfig.branch || 'main'}</p></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-header">🗂️ 文件管理</div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>回收站保留天数</h4><p>默认 30 天</p></div>
+        <select class="form-select" style="width:auto;" id="trash-days-select">
+          <option value="7">7 天</option>
+          <option value="14">14 天</option>
+          <option value="30" selected>30 天</option>
+          <option value="60">60 天</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>回收站</h4><p>${data.trash.length} 个文件等待清理</p></div>
+        <button class="btn btn-sm btn-danger" onclick="emptyTrash()">立即清空</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-header">📊 存储统计</div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>文件总数</h4></div>
+        <span>${data.files.filter(f => !f.deleted).length} 个</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>已用空间</h4></div>
+        <span>${formatSize(data.files.reduce((s,f) => s+(f.size||0), 0))}</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>备忘录数量</h4></div>
+        <span>${data.notes.length} 个</span>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-header">⚠️ 危险区域</div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>清除所有数据</h4><p>删除所有文件、笔记和设置（不可恢复）</p></div>
+        <button class="btn btn-sm btn-danger" onclick="clearAllData()">清除数据</button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info"><h4>导出数据</h4><p>将所有数据导出为 JSON 文件</p></div>
+        <button class="btn btn-sm" onclick="exportData()"><i class="fa fa-download"></i> 导出</button>
+      </div>
+    </div>
+  `;
+}
+
+function saveGitHubConfig() {
+  state.githubConfig.token = document.getElementById('github-token').value.trim();
+  state.githubConfig.repo = document.getElementById('github-repo').value.trim();
+  state.githubConfig.branch = document.getElementById('github-branch').value.trim() || 'main';
+  saveToStorage();
+  closeModal('token-modal');
+  showToast('success', '已保存', 'GitHub 配置已更新');
+}
+
+function toggleTokenVisibility() {
+  const input = document.getElementById('github-token');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function clearAllData() {
+  if (!confirm('确认删除所有数据？此操作无法撤销！')) return;
+  data = { files: [], folders: [], notes: [], todos: [], trash: [], activity: [] };
+  saveToStorage();
+  showToast('success', '数据已清除');
+  navigate('home');
+}
+
+function exportData() {
+  const json = JSON.stringify({ data, exportTime: Date.now() }, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'gitdrive_backup.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('success', '导出成功');
+}
+
+// ============= TAGS =============
+function handleTagInput(e, context) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const val = e.target.value.trim();
+    if (!val) return;
+    const key = context + 'Tags';
+    if (!state[key]) state[key] = [];
+    if (!state[key].includes(val)) {
+      state[key].push(val);
+      renderTagChips(context);
+    }
+    e.target.value = '';
+  }
+}
+
+function renderTagChips(context) {
+  const key = context + 'Tags';
+  const wrapId = context + '-tags-wrap';
+  const inputId = context + '-tag-input';
+  const wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  const chips = (state[key] || []).map(t => `
+    <span class="tag-chip">${t}<button onclick="removeTag('${context}','${t}')">✕</button></span>
+  `).join('');
+  const input = wrap.querySelector('input') || document.getElementById(inputId);
+  wrap.innerHTML = chips;
+  if (input) wrap.appendChild(input);
+}
+
+function removeTag(context, tag) {
+  const key = context + 'Tags';
+  state[key] = (state[key] || []).filter(t => t !== tag);
+  renderTagChips(context);
+}
+
+// ============= FOLDER ICON PICKER =============
+function injectFolderIconPicker() {
+  const icons = ['📁','📂','🗂️','📦','🚀','💼','🎵','🖼️','💻','📚','🎬','🔬','🎨','🏠','⚙️','🌟','🔒','📋'];
+  const picker = document.getElementById('folder-icon-picker');
+  if (!picker) return;
+  picker.innerHTML = icons.map(icon => `
+    <button style="width:36px;height:36px;border:2px solid var(--border);border-radius:8px;background:var(--bg3);cursor:pointer;font-size:18px;transition:all 0.15s;" 
+      onclick="selectFolderIcon('${icon}',this)" class="folder-icon-btn">
+      ${icon}
+    </button>`).join('');
+}
+
+function selectFolderIcon(icon, btn) {
+  state.selectedFolderIcon = icon;
+  document.querySelectorAll('.folder-icon-btn').forEach(b => b.style.borderColor = 'var(--border)');
+  btn.style.borderColor = 'var(--accent)';
+}
+
+function toggleFolderEncrypt(cb) {
+  document.getElementById('folder-encrypt-fields').style.display = cb.checked ? '' : 'none';
+}
+
+// ============= HELPERS =============
+function setView(v) { state.view = v; saveToStorage(); renderPage(); }
+function setSortBy(by) {
+  if (state.sortBy === by) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+  else { state.sortBy = by; state.sortDir = 'asc'; }
+  renderPage();
+}
+
+function sortItems(items, isFolders = false) {
+  return [...items].sort((a, b) => {
+    let va, vb;
+    if (state.sortBy === 'name') { va = a.name?.toLowerCase(); vb = b.name?.toLowerCase(); }
+    else if (state.sortBy === 'size') { va = a.size || 0; vb = b.size || 0; }
+    else if (state.sortBy === 'type') { va = a.ext || a.type || ''; vb = b.ext || b.type || ''; }
+    else { va = a.created || 0; vb = b.created || 0; }
+    return state.sortDir === 'asc' ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+}
+
+function detectType(ext) {
+  const imgExts = ['jpg','jpeg','png','gif','webp','svg','bmp','ico','tiff','heif','heic'];
+  const videoExts = ['mp4','mov','avi','mkv','webm','flv','wmv','m4v'];
+  const audioExts = ['mp3','wav','aac','flac','ogg','m4a','wma'];
+  const docExts = ['doc','docx','xls','xlsx','ppt','pptx','txt','md','rtf','odt'];
+  const codeExts = ['html','css','js','ts','jsx','tsx','py','java','c','cpp','go','rs','php','rb','sh','json','xml','yaml','yml','sql'];
+  const archiveExts = ['zip','rar','7z','tar','gz','bz2'];
+  if (imgExts.includes(ext)) return 'img';
+  if (videoExts.includes(ext)) return 'video';
+  if (audioExts.includes(ext)) return 'audio';
+  if (ext === 'pdf') return 'pdf';
+  if (docExts.includes(ext)) return 'doc';
+  if (codeExts.includes(ext)) return 'code';
+  if (archiveExts.includes(ext)) return 'archive';
+  return 'other';
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B';
+  const k = 1024;
+  const sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+function formatDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function formatRelTime(ts) {
+  const diff = Date.now() - ts;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff/60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff/3600000) + ' 小时前';
+  return Math.floor(diff/86400000) + ' 天前';
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function addActivity(type, text) {
+  data.activity.unshift({ type, text, time: Date.now(), icon: { upload:'📤', delete:'🗑️', move:'📦', note:'📝' }[type] || '📋' });
+  data.activity = data.activity.slice(0, 50);
+}
+
+function updateStorageUI() {
+  const total = data.files.reduce((s, f) => s+(f.size||0), 0);
+  const max = 1073741824; // 1GB demo
+  document.getElementById('storage-used').textContent = formatSize(total);
+  document.getElementById('storage-fill').style.width = Math.min(100, total/max*100) + '%';
+}
+
+function updateFolderDropdown() {
+  const sel = document.getElementById('upload-folder');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">根目录</option>';
+  function addOptions(parent, depth) {
+    data.folders.filter(f => f.parent === parent).forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.id;
+      opt.textContent = '  '.repeat(depth) + (f.icon||'📁') + ' ' + f.name;
+      sel.appendChild(opt);
+      addOptions(f.id, depth+1);
+    });
+  }
+  addOptions(null, 0);
+  if (state.currentFolder) sel.value = state.currentFolder;
+}
+
+// ============= FAV =============
+function toggleFav(e, id) {
+  e.stopPropagation();
+  toggleFavById(id);
+  const card = document.querySelector(`[data-id="${id}"]`);
+  if (card) {
+    const btn = card.querySelector('.file-fav');
+    const file = data.files.find(f => f.id === id);
+    if (btn && file) { btn.textContent = file.fav ? '⭐' : '☆'; card.classList.toggle('favorited', file.fav); }
+  }
+}
+
+function toggleFavById(id) {
+  const file = data.files.find(f => f.id === id);
+  if (file) { file.fav = !file.fav; saveToStorage(); }
+}
+
+function copyFile(id) {
+  const file = data.files.find(f => f.id === id);
+  if (!file) return;
+  const copy = { ...file, id: 'fi'+Date.now(), name: '副本_'+file.name, created: Date.now() };
+  data.files.push(copy);
+  saveToStorage();
+  showToast('success', '已复制');
+  renderPage();
+}
+
+function encryptFolder(id) {
+  const pw = prompt('设置文件夹密码（至少4位）:');
+  if (!pw || pw.length < 4) { showToast('warning', '密码太短'); return; }
+  const folder = data.folders.find(f => f.id === id);
+  if (folder) { folder.encrypted = true; folder.password = pw; }
+  saveToStorage();
+  showToast('success', '加密成功');
+  renderPage();
+}
+
+function removeEncrypt(id) {
+  if (!confirm('解除文件夹加密?')) return;
+  const folder = data.folders.find(f => f.id === id);
+  if (folder) { folder.encrypted = false; folder.password = ''; }
+  saveToStorage();
+  showToast('success', '已解除加密');
+  renderPage();
+}
+
+// ============= DRAG & DROP UPLOAD =============
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('dragover');
+  const files = e.dataTransfer.files;
+  handleFileSelect(files);
+}
+function handleDragOver(e) { e.preventDefault(); document.getElementById('upload-zone').classList.add('dragover'); }
+function handleDragLeave(e) { document.getElementById('upload-zone').classList.remove('dragover'); }
+
+function handleFileSelect(files) {
+  const list = document.getElementById('upload-list');
+  if (!list) return;
+  Array.from(files).forEach(file => {
+    const item = document.createElement('div');
+    item.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg3);border-radius:var(--radius);';
+    item.innerHTML = `
+      <span style="font-size:20px;">${getFileEmoji(detectType(file.name.split('.').pop().toLowerCase()), file.name.split('.').pop().toLowerCase())}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${file.name}</div>
+        <div style="font-size:11px;color:var(--text3);">${formatSize(file.size)}</div>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+// ============= SEARCH =============
+function globalSearch(q) {
+  state.searchQuery = q.toLowerCase();
+  if (state.currentPage !== 'drive' && state.currentPage !== 'notes') navigate('drive');
+  else renderPage();
+}
+
+function clearSearch() {
+  state.searchQuery = '';
+  document.getElementById('global-search').value = '';
+  renderPage();
+}
+
+// ============= SCROLL =============
+function setupScrollListener() {
+  window.addEventListener('scroll', () => {
+    const btn = document.getElementById('back-to-top');
+    btn.classList.toggle('visible', window.scrollY > 300);
+  }, { passive: true });
+}
+
+// ============= KEYBOARD =============
+function setupKeyboardShortcuts() {
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.contentEditable === 'true') return;
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+      clearSelection();
+      closeDetailPanel();
+    }
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'f') { e.preventDefault(); document.getElementById('global-search').focus(); }
+      if (e.key === 'a') { e.preventDefault(); selectAllFiles(); }
+      if (e.key === 'u') { e.preventDefault(); showUploadModal(); }
+    }
+    if (e.key === 'Delete' && state.selectedFiles.size) bulkDelete();
+  });
+}
+
+function selectAllFiles() {
+  const cards = document.querySelectorAll('.file-card:not(.selected)');
+  cards.forEach(c => { if (c.dataset.id) { state.selectedFiles.add(c.dataset.id); c.classList.add('selected'); } });
+  updateSelectionBar();
+}
+
+// ============= TOAST =============
+function showToast(type, title, msg = '', duration = 3000, onUndo = null) {
+  const container = document.getElementById('toast-container');
+  const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', warning: 'fa-triangle-exclamation', info: 'fa-circle-info' };
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<i class="fa ${icons[type]||icons.info}"></i><div style="flex:1;"><div style="font-weight:500;">${title}</div>${msg ? `<div style="font-size:11px;color:var(--text3);">${msg}</div>` : ''}</div>${onUndo ? `<button class="btn btn-sm" onclick="this.closest('.toast').remove();(${onUndo.toString()})()">撤销</button>` : ''}`;
+  container.appendChild(toast);
+  setTimeout(() => toast.style.animation = 'toastIn 0.3s reverse', duration - 300);
+  setTimeout(() => toast.remove(), duration);
+}
+
+// ============= KEYBOARD SHORTCUTS OVERLAY =============
+document.getElementById('global-search').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.blur(); clearSearch(); }
+});
+
+// Pre-fill GitHub modal from state
+document.getElementById('token-modal').addEventListener('click', () => {
+  document.getElementById('github-token').value = state.githubConfig.token || '';
+  document.getElementById('github-repo').value = state.githubConfig.repo || '';
+  document.getElementById('github-branch').value = state.githubConfig.branch || 'main';
+}, { once: false });
+
+// ============= INIT =============
+init();
+</script>
+</body>
+</html>
